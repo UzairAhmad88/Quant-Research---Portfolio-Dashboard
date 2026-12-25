@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Download, ChevronDown, FileSpreadsheet, FileCode, FileText, Loader2, AlertCircle } from 'lucide-react';
 import { triggerDownload } from '../../services/exportService';
+import { backendEnabled } from '../../lib/backend';
 
 export interface ExportOption {
   id?: string;
@@ -102,7 +103,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
           </div>
 
           <div className="py-1">
-            {options.map((opt, idx) => (
+            {options.filter((o) => backendEnabled || o.format.toLowerCase() !== 'pdf').map((opt, idx) => (
               <button
                 key={opt.id || `${opt.format}-${opt.label}-${idx}`}
                 type="button"

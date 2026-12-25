@@ -34,7 +34,8 @@ export const CommandPalette: React.FC = () => {
 
   const commands: CommandItem[] = [
     { id: 'dash', title: 'Research Dashboard Overview', category: 'Navigation', icon: Sparkles, route: '/' },
-    { id: 'live', title: 'Live Market Monitor & Watchlists', category: 'Market Data', icon: Activity, route: '/live-market' },
+    { id: 'ai', title: 'AI Analyst: reports, portfolio review, strategy builder', category: 'AI', icon: Sparkles, route: '/ai-analyst' },
+    { id: 'live', title: 'Market Monitor & Watchlists', category: 'Market Data', icon: Activity, route: '/live-market' },
     { id: 'mkt', title: 'Market Data & Historical Ingestion', category: 'Market Data', icon: LineChart, route: '/market-data' },
     { id: 'ret', title: 'Return Calculator & CAGR Analytics', category: 'Analytics', icon: Scale, route: '/returns' },
     { id: 'vol', title: 'Volatility Analyzer & Rolling Variance', category: 'Analytics', icon: Activity, route: '/volatility' },
@@ -48,7 +49,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'mc', title: 'Monte Carlo Stress-Testing Lab', category: 'Backtesting', icon: FlaskConical, route: '/monte-carlo' },
     { id: 'notes', title: 'Research Notebook & Experiment Tracker', category: 'Research', icon: FileText, route: '/research' },
     { id: 'glossary', title: 'Quant Glossary & Formula Inspector', category: 'Education', icon: BookOpen, route: '/learning' },
-    { id: 'port', title: 'Portfolio Management & Position Analytics', category: 'Portfolios', icon: PieChart, route: '/portfolios' },
+    { id: 'port', title: 'Portfolio Management & Position Analytics', category: 'Portfolios', icon: PieChart, route: '/portfolio' },
   ];
 
   useEffect(() => {

@@ -1,5 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, Play, Eye } from 'lucide-react';
+import { quote } from '../../lib/analytics';
+import { sma } from '../../lib/quantCore.mjs';
+import { getHistoricalBars, instrumentInfo } from '../../lib/realLifeEngine';
 import { useNavigate } from 'react-router-dom';
 
 
@@ -12,176 +15,27 @@ export interface CandleData {
   v: number;
 }
 
-interface InstrumentData {
-  symbol: string;
-  name: string;
-  exchange: string;
-  currency: string;
-  currentPrice: number;
-  changeDay: number;
-  changeDayPct: number;
-  candles: CandleData[];
-}
+const SYMBOLS = ['AAPL', 'MSFT', 'NVDA', 'SPY', 'QQQ', 'GOOGL', 'AMZN', 'TSLA'];
+const DAYS: Record<string, number> = { '1M': 21, '3M': 63, '6M': 126, '1Y': 252, MAX: Infinity };
 
-// Institutional market dataset across major instruments
-const INSTRUMENTS_DATASET: Record<string, InstrumentData> = {
-  AAPL: {
-    symbol: 'AAPL',
-    name: 'Apple Inc.',
-    exchange: 'NASDAQ',
-    currency: 'USD',
-    currentPrice: 228.90,
-    changeDay: 1.84,
-    changeDayPct: 0.81,
-    candles: [
-      { date: '2025-10-01', o: 172.1, h: 178.4, l: 168.2, c: 175.0, v: 45.2 },
-      { date: '2025-10-15', o: 175.0, h: 182.3, l: 173.1, c: 180.2, v: 52.1 },
-      { date: '2025-11-01', o: 180.2, h: 184.6, l: 177.0, c: 179.4, v: 40.8 },
-      { date: '2025-11-15', o: 179.4, h: 186.2, l: 178.1, c: 185.3, v: 48.5 },
-      { date: '2025-12-01', o: 185.3, h: 192.1, l: 183.0, c: 190.4, v: 60.2 },
-      { date: '2025-12-15', o: 190.4, h: 196.5, l: 188.2, c: 194.1, v: 55.4 },
-      { date: '2026-01-02', o: 194.1, h: 198.0, l: 191.2, c: 193.0, v: 42.1 },
-      { date: '2026-01-15', o: 193.0, h: 197.4, l: 189.5, c: 191.2, v: 38.9 },
-      { date: '2026-02-01', o: 191.2, h: 195.0, l: 187.1, c: 188.4, v: 44.0 },
-      { date: '2026-02-15', o: 188.4, h: 190.2, l: 182.0, c: 184.1, v: 50.3 },
-      { date: '2026-03-01', o: 184.1, h: 189.4, l: 181.2, c: 187.5, v: 46.8 },
-      { date: '2026-03-15', o: 187.5, h: 194.1, l: 185.0, c: 192.3, v: 58.2 },
-      { date: '2026-04-01', o: 192.3, h: 199.2, l: 190.1, c: 198.0, v: 62.4 },
-      { date: '2026-04-15', o: 198.0, h: 202.5, l: 195.2, c: 197.1, v: 53.0 },
-      { date: '2026-05-01', o: 197.1, h: 200.4, l: 192.0, c: 194.2, v: 49.1 },
-      { date: '2026-05-15', o: 194.2, h: 196.8, l: 188.4, c: 190.0, v: 51.5 },
-      { date: '2026-06-01', o: 190.0, h: 193.2, l: 184.1, c: 186.4, v: 56.7 },
-      { date: '2026-06-15', o: 186.4, h: 188.5, l: 180.2, c: 182.1, v: 64.2 },
-      { date: '2026-07-01', o: 182.1, h: 185.0, l: 178.4, c: 180.0, v: 70.1 },
-      { date: '2026-07-15', o: 180.0, h: 183.2, l: 176.1, c: 178.5, v: 65.4 },
-      { date: '2026-08-01', o: 178.5, h: 184.1, l: 175.2, c: 183.0, v: 54.0 },
-      { date: '2026-08-15', o: 183.0, h: 189.6, l: 181.0, c: 187.2, v: 48.9 },
-      { date: '2026-09-01', o: 187.2, h: 193.4, l: 185.1, c: 191.0, v: 52.3 },
-      { date: '2026-09-15', o: 191.0, h: 198.2, l: 189.0, c: 196.4, v: 59.1 },
-      { date: '2026-09-20', o: 196.4, h: 204.0, l: 194.2, c: 202.1, v: 66.8 },
-      { date: '2026-09-21', o: 202.1, h: 208.5, l: 199.1, c: 206.3, v: 72.0 },
-      { date: '2026-09-22', o: 206.3, h: 212.0, l: 204.0, c: 210.2, v: 68.4 },
-      { date: '2026-09-23', o: 210.2, h: 216.4, l: 207.5, c: 214.0, v: 61.2 },
-      { date: '2026-09-24', o: 214.0, h: 218.2, l: 210.1, c: 213.1, v: 55.9 },
-      { date: '2026-09-25', o: 213.1, h: 217.5, l: 209.0, c: 211.4, v: 49.6 },
-      { date: '2026-09-26', o: 211.4, h: 215.8, l: 208.2, c: 212.5, v: 50.7 },
-      { date: '2026-09-27', o: 212.5, h: 219.0, l: 210.4, c: 217.2, v: 58.3 },
-      { date: '2026-09-28', o: 217.2, h: 224.5, l: 215.1, c: 222.0, v: 67.2 },
-      { date: '2026-09-29', o: 222.0, h: 228.1, l: 219.4, c: 226.4, v: 75.8 },
-      { date: '2026-09-30', o: 226.4, h: 232.0, l: 224.2, c: 230.1, v: 80.4 },
-      { date: '2026-10-01', o: 230.1, h: 234.6, l: 226.0, c: 228.5, v: 71.3 },
-      { date: '2026-10-02', o: 228.5, h: 231.2, l: 222.1, c: 224.0, v: 63.5 },
-      { date: '2026-10-03', o: 224.0, h: 227.4, l: 219.0, c: 221.2, v: 59.1 },
-      { date: '2026-10-04', o: 221.2, h: 226.0, l: 218.4, c: 225.3, v: 62.8 },
-      { date: '2026-10-05', o: 225.3, h: 230.5, l: 223.1, c: 228.1, v: 68.9 },
-      { date: '2026-10-06', o: 228.1, h: 233.8, l: 226.2, c: 231.4, v: 74.2 },
-      { date: '2026-10-07', o: 231.4, h: 236.2, l: 229.0, c: 234.0, v: 79.5 },
-      { date: '2026-10-08', o: 234.0, h: 238.4, l: 230.2, c: 232.1, v: 72.3 },
-      { date: '2026-10-09', o: 232.1, h: 235.0, l: 227.4, c: 229.3, v: 65.0 },
-      { date: '2026-10-10', o: 229.3, h: 233.2, l: 225.0, c: 228.0, v: 58.4 },
-      { date: '2026-10-11', o: 228.0, h: 232.4, l: 226.1, c: 230.5, v: 64.1 },
-      { date: '2026-10-12', o: 230.5, h: 235.1, l: 228.0, c: 233.2, v: 70.0 },
-      { date: '2026-10-13', o: 227.41, h: 229.83, l: 226.12, c: 228.90, v: 48.2 },
-    ],
-  },
-  MSFT: {
-    symbol: 'MSFT',
-    name: 'Microsoft Corp.',
-    exchange: 'NASDAQ',
-    currency: 'USD',
-    currentPrice: 415.22,
-    changeDay: 2.61,
-    changeDayPct: 0.63,
-    candles: [
-      { date: '2025-10-01', o: 330.0, h: 336.5, l: 326.0, c: 334.2, v: 24.1 },
-      { date: '2025-11-01', o: 334.2, h: 345.0, l: 332.1, c: 342.8, v: 26.5 },
-      { date: '2025-12-01', o: 342.8, h: 358.4, l: 340.0, c: 355.0, v: 31.2 },
-      { date: '2026-01-02', o: 355.0, h: 372.0, l: 352.4, c: 368.5, v: 28.9 },
-      { date: '2026-02-01', o: 368.5, h: 385.2, l: 365.0, c: 380.1, v: 29.4 },
-      { date: '2026-03-01', o: 380.1, h: 395.0, l: 376.2, c: 392.4, v: 33.1 },
-      { date: '2026-04-01', o: 392.4, h: 408.0, l: 388.5, c: 402.0, v: 35.6 },
-      { date: '2026-05-01', o: 402.0, h: 418.5, l: 398.0, c: 414.2, v: 30.8 },
-      { date: '2026-06-01', o: 414.2, h: 425.0, l: 406.1, c: 421.0, v: 27.4 },
-      { date: '2026-07-01', o: 421.0, h: 432.4, l: 415.0, c: 428.6, v: 25.9 },
-      { date: '2026-08-01', o: 428.6, h: 438.0, l: 412.0, c: 418.2, v: 32.4 },
-      { date: '2026-09-01', o: 418.2, h: 424.0, l: 405.0, c: 410.5, v: 29.8 },
-      { date: '2026-09-20', o: 410.5, h: 418.0, l: 408.2, c: 414.0, v: 23.4 },
-      { date: '2026-10-13', o: 412.61, h: 416.80, l: 411.50, c: 415.22, v: 22.1 },
-    ],
-  },
-  NVDA: {
-    symbol: 'NVDA',
-    name: 'NVIDIA Corp.',
-    exchange: 'NASDAQ',
-    currency: 'USD',
-    currentPrice: 452.31,
-    changeDay: 5.54,
-    changeDayPct: 1.24,
-    candles: [
-      { date: '2025-10-01', o: 210.0, h: 228.0, l: 205.0, c: 224.5, v: 55.4 },
-      { date: '2025-11-01', o: 224.5, h: 255.0, l: 220.0, c: 250.2, v: 68.2 },
-      { date: '2025-12-01', o: 250.2, h: 290.0, l: 245.0, c: 284.1, v: 74.6 },
-      { date: '2026-01-02', o: 284.1, h: 325.0, l: 278.0, c: 318.0, v: 82.1 },
-      { date: '2026-02-01', o: 318.0, h: 360.0, l: 310.0, c: 352.4, v: 90.5 },
-      { date: '2026-03-01', o: 352.4, h: 395.0, l: 345.0, c: 388.9, v: 85.0 },
-      { date: '2026-04-01', o: 388.9, h: 430.0, l: 380.0, c: 422.0, v: 78.4 },
-      { date: '2026-05-01', o: 422.0, h: 450.0, l: 410.0, c: 442.5, v: 70.1 },
-      { date: '2026-06-01', o: 442.5, h: 465.0, l: 430.0, c: 458.0, v: 65.8 },
-      { date: '2026-07-01', o: 458.0, h: 472.0, l: 438.0, c: 445.0, v: 72.4 },
-      { date: '2026-08-01', o: 445.0, h: 460.0, l: 428.0, c: 438.2, v: 61.2 },
-      { date: '2026-09-01', o: 438.2, h: 458.0, l: 432.0, c: 449.0, v: 54.8 },
-      { date: '2026-10-13', o: 446.77, h: 454.20, l: 445.10, c: 452.31, v: 42.9 },
-    ],
-  },
-  SPY: {
-    symbol: 'SPY',
-    name: 'SPDR S&P 500 ETF Trust',
-    exchange: 'NYSE Arca',
-    currency: 'USD',
-    currentPrice: 588.42,
-    changeDay: 2.58,
-    changeDayPct: 0.44,
-    candles: [
-      { date: '2025-10-01', o: 480.0, h: 488.0, l: 475.0, c: 485.2, v: 85.2 },
-      { date: '2025-11-01', o: 485.2, h: 498.0, l: 482.0, c: 495.0, v: 92.1 },
-      { date: '2025-12-01', o: 495.0, h: 512.0, l: 492.0, c: 508.4, v: 98.4 },
-      { date: '2026-01-02', o: 508.4, h: 525.0, l: 504.0, c: 521.0, v: 105.0 },
-      { date: '2026-02-01', o: 521.0, h: 538.0, l: 518.0, c: 534.2, v: 88.6 },
-      { date: '2026-03-01', o: 534.2, h: 550.0, l: 530.0, c: 546.8, v: 91.2 },
-      { date: '2026-04-01', o: 546.8, h: 562.0, l: 542.0, c: 558.0, v: 84.5 },
-      { date: '2026-05-01', o: 558.0, h: 574.0, l: 552.0, c: 570.2, v: 79.4 },
-      { date: '2026-06-01', o: 570.2, h: 582.0, l: 565.0, c: 578.4, v: 75.1 },
-      { date: '2026-07-01', o: 578.4, h: 588.0, l: 572.0, c: 582.0, v: 72.8 },
-      { date: '2026-08-01', o: 582.0, h: 592.0, l: 576.0, c: 584.5, v: 69.4 },
-      { date: '2026-09-01', o: 584.5, h: 595.0, l: 580.0, c: 586.2, v: 66.8 },
-      { date: '2026-10-13', o: 585.84, h: 589.60, l: 584.90, c: 588.42, v: 58.4 },
-    ],
-  },
-  QQQ: {
-    symbol: 'QQQ',
-    name: 'Invesco QQQ Trust',
-    exchange: 'NASDAQ',
-    currency: 'USD',
-    currentPrice: 512.18,
-    changeDay: 4.28,
-    changeDayPct: 0.84,
-    candles: [
-      { date: '2025-10-01', o: 390.0, h: 402.0, l: 385.0, c: 398.4, v: 60.1 },
-      { date: '2025-11-01', o: 398.4, h: 415.0, l: 395.0, c: 411.0, v: 65.4 },
-      { date: '2025-12-01', o: 411.0, h: 432.0, l: 408.0, c: 428.2, v: 72.8 },
-      { date: '2026-01-02', o: 428.2, h: 450.0, l: 424.0, c: 446.5, v: 78.2 },
-      { date: '2026-02-01', o: 446.5, h: 468.0, l: 442.0, c: 462.0, v: 70.5 },
-      { date: '2026-03-01', o: 462.0, h: 482.0, l: 458.0, c: 478.4, v: 74.1 },
-      { date: '2026-04-01', o: 478.4, h: 495.0, l: 472.0, c: 490.2, v: 68.9 },
-      { date: '2026-05-01', o: 490.2, h: 508.0, l: 485.0, c: 504.0, v: 64.2 },
-      { date: '2026-06-01', o: 504.0, h: 518.0, l: 498.0, c: 512.6, v: 61.5 },
-      { date: '2026-07-01', o: 512.6, h: 524.0, l: 506.0, c: 516.0, v: 59.8 },
-      { date: '2026-08-01', o: 516.0, h: 528.0, l: 508.0, c: 510.4, v: 56.4 },
-      { date: '2026-09-01', o: 510.4, h: 522.0, l: 505.0, c: 511.0, v: 53.9 },
-      { date: '2026-10-13', o: 507.90, h: 513.50, l: 506.80, c: 512.18, v: 49.6 },
-    ],
-  },
-};
+/** Combine daily candles into one candle per week or month. */
+function groupCandles(daily: CandleData[], interval: string): CandleData[] {
+  if (interval === 'Daily') return daily;
+  const keyOf = (date: string) =>
+    interval === 'Monthly' ? date.slice(0, 7) : String(Math.floor((Date.parse(date) / 86400000 + 3) / 7));
+  const out: CandleData[] = [];
+  let last = '';
+  for (const c of daily) {
+    const key = keyOf(c.date);
+    if (key !== last) out.push({ ...c });
+    else {
+      const g = out[out.length - 1];
+      Object.assign(g, { date: c.date, h: Math.max(g.h, c.h), l: Math.min(g.l, c.l), c: c.c, v: g.v + c.v });
+    }
+    last = key;
+  }
+  return out;
+}
 
 export interface DashboardMainChartProps {
   selectedSymbol?: string;
@@ -194,7 +48,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
 }) => {
   const navigate = useNavigate();
   const [currentSymbol, setCurrentSymbol] = useState(selectedSymbol);
-  const [activeTimeframe, setActiveTimeframe] = useState('1Y');
+  const [activeTimeframe, setActiveTimeframe] = useState('6M');
   const [activeInterval, setActiveInterval] = useState('Daily');
   const [isIntervalOpen, setIsIntervalOpen] = useState(false);
   const [isSymbolOpen, setIsSymbolOpen] = useState(false);
@@ -220,16 +74,25 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
     if (onSelectSymbol) onSelectSymbol(sym);
   };
 
-  const currentData = INSTRUMENTS_DATASET[currentSymbol] || INSTRUMENTS_DATASET.AAPL;
-  const rawCandles = currentData.candles;
-
-  // Filter candles based on timeframe
-  const candles = useMemo(() => {
-    if (activeTimeframe === '1M') return rawCandles.slice(-10);
-    if (activeTimeframe === '3M') return rawCandles.slice(-20);
-    if (activeTimeframe === '6M') return rawCandles.slice(-30);
-    return rawCandles;
-  }, [rawCandles, activeTimeframe]);
+  const currentData = { ...quote(currentSymbol), exchange: instrumentInfo(currentSymbol).exchange };
+  const { candles, sma50Values, sma200Values } = useMemo(() => {
+    const daily = getHistoricalBars(currentSymbol).map((b) => ({
+      date: b.timestamp.slice(0, 10), o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume / 1e6,
+    }));
+    // Averages always use daily closes, so SMA 50 means 50 trading days at every interval.
+    const closes = daily.map((c) => c.c);
+    const byDate = (values: (number | null)[]) => new Map(daily.map((c, i) => [c.date, values[i]]));
+    const fast = byDate(sma(closes, 50));
+    const slow = byDate(sma(closes, 200));
+    const days = DAYS[activeTimeframe];
+    const shown = groupCandles(days === Infinity ? daily : daily.slice(-days), activeInterval);
+    return {
+      candles: shown,
+      sma50Values: shown.map((c) => fast.get(c.date) ?? null),
+      sma200Values: shown.map((c) => slow.get(c.date) ?? null),
+    };
+  }, [currentSymbol, activeTimeframe, activeInterval]);
+  const barWidth = Math.min(8, Math.max(0.6, (650 / candles.length) * 0.7));
 
   // Compute min and max price for auto-scaling
   const { minPrice, maxPrice, maxVol } = useMemo(() => {
@@ -237,6 +100,11 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
     let minP = Infinity;
     let maxP = -Infinity;
     let maxV = -Infinity;
+    for (const s of [...sma50Values, ...sma200Values]) {
+      if (s === null) continue;
+      minP = Math.min(minP, s);
+      maxP = Math.max(maxP, s);
+    }
     for (const c of candles) {
       if (c.l < minP) minP = c.l;
       if (c.h > maxP) maxP = c.h;
@@ -260,42 +128,13 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
     return priceChartHeight - ((p - minPrice) / (maxPrice - minPrice || 1)) * (priceChartHeight - topPad);
   };
 
-  // Compute real dynamic SMAs
-  const sma50Values = useMemo(() => {
-    const period = Math.min(10, Math.floor(candles.length / 2)) || 3;
-    return candles.map((_, i) => {
-      const slice = candles.slice(Math.max(0, i - period + 1), i + 1);
-      const avg = slice.reduce((sum, c) => sum + c.c, 0) / slice.length;
-      return avg;
-    });
-  }, [candles]);
-
-  const sma200Values = useMemo(() => {
-    const period = Math.min(20, candles.length) || 5;
-    return candles.map((_, i) => {
-      const slice = candles.slice(Math.max(0, i - period + 1), i + 1);
-      const avg = slice.reduce((sum, c) => sum + c.c, 0) / slice.length;
-      return avg * 0.96; // Representative long-term baseline
-    });
-  }, [candles]);
-
-  const sma50Points = useMemo(() => {
-    return sma50Values
-      .map((val, i) => {
-        const x = 35 + (i / (candles.length - 1 || 1)) * 650;
-        return `${x.toFixed(1)},${pToY(val).toFixed(1)}`;
-      })
+  const maPoints = (values: (number | null)[]) =>
+    values
+      .map((v, i) => (v === null ? null : `${(35 + (i / (candles.length - 1 || 1)) * 650).toFixed(1)},${pToY(v).toFixed(1)}`))
+      .filter(Boolean)
       .join(' ');
-  }, [sma50Values, candles, minPrice, maxPrice]);
-
-  const sma200Points = useMemo(() => {
-    return sma200Values
-      .map((val, i) => {
-        const x = 35 + (i / (candles.length - 1 || 1)) * 650;
-        return `${x.toFixed(1)},${pToY(val).toFixed(1)}`;
-      })
-      .join(' ');
-  }, [sma200Values, candles, minPrice, maxPrice]);
+  const sma50Points = maPoints(sma50Values);
+  const sma200Points = maPoints(sma200Values);
 
   // Active bar under crosshair or latest bar
   const activeBar = hoveredIdx !== null && candles[hoveredIdx] ? candles[hoveredIdx] : candles[candles.length - 1];
@@ -328,8 +167,8 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
 
             {isSymbolOpen && (
               <div className="absolute left-0 mt-1 py-1.5 w-56 bg-white border border-[#E5E7EB] rounded-lg shadow-xl z-30 divide-y divide-[#E5E7EB]">
-                {Object.keys(INSTRUMENTS_DATASET).map((sym) => {
-                  const inst = INSTRUMENTS_DATASET[sym];
+                {SYMBOLS.map((sym) => {
+                  const inst = quote(sym);
                   return (
                     <button
                       key={sym}
@@ -343,7 +182,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
                         <div className="text-[10px] text-[#64748B]">{inst.name}</div>
                       </div>
                       <div className="text-right font-mono-num text-xs font-semibold text-[#17211B]">
-                        ${inst.currentPrice.toFixed(2)}
+                        ${inst.price.toFixed(2)}
                       </div>
                     </button>
                   );
@@ -356,15 +195,15 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
             <span className="px-2 py-0.5 text-[10px] font-semibold text-[#166534] bg-[#DCFCE7] border border-[#86EFAC] rounded">
               {currentData.exchange}
             </span>
-            <span className="text-xs font-mono-num font-bold text-[#17211B]">${currentData.currentPrice.toFixed(2)}</span>
+            <span className="text-xs font-mono-num font-bold text-[#17211B]">${currentData.price.toFixed(2)}</span>
             <span
               className={`text-xs font-mono-num flex items-center font-semibold ${
-                currentData.changeDayPct >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'
+                currentData.changePct >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'
               }`}
             >
-              {currentData.changeDayPct >= 0 ? '+' : ''}
-              {currentData.changeDay.toFixed(2)} ({currentData.changeDayPct >= 0 ? '+' : ''}
-              {currentData.changeDayPct.toFixed(2)}%)
+              {currentData.changePct >= 0 ? '+' : ''}
+              {currentData.change.toFixed(2)} ({currentData.changePct >= 0 ? '+' : ''}
+              {currentData.changePct.toFixed(2)}%)
             </span>
           </div>
         </div>
@@ -418,7 +257,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
           {/* Direct Strategy & Backtest Actions */}
           <button
             onClick={() => navigate(`/market-data?symbol=${currentSymbol}`)}
-            title="Inspect Live Market Data"
+            title="View the price data"
             className="flex items-center gap-1 px-2 py-1 bg-white border border-[#CBD5E1] hover:border-[#14532D] text-[#64748B] hover:text-[#14532D] text-xs rounded-md transition-all shadow-2xs"
           >
             <Eye className="w-3.5 h-3.5 text-[#14532D]" />
@@ -440,7 +279,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2 pb-2 text-xs border-b border-[#E5E7EB]">
         {/* Dynamic HUD Bar */}
         <div className="flex items-center gap-3 text-xs font-mono-num">
-          <span className="text-[#64748B] text-[11px]">{activeBar?.date || '2026-10-13'}</span>
+          <span className="text-[#64748B] text-[11px]">{activeBar?.date}</span>
           <span className="text-[#64748B]">
             O <strong className="text-[#17211B] font-medium">{activeBar?.o.toFixed(2)}</strong>
           </span>
@@ -469,7 +308,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-[#14532D]"></span>
-            <span>SMA 50 ({activeSma50?.toFixed(2)})</span>
+            <span>SMA 50 ({activeSma50?.toFixed(2) ?? 'n/a'})</span>
           </button>
 
           <button
@@ -481,7 +320,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-[#D97706]"></span>
-            <span>SMA 200 ({activeSma200?.toFixed(2)})</span>
+            <span>SMA 200 ({activeSma200?.toFixed(2) ?? 'n/a'})</span>
           </button>
 
           <button
@@ -572,9 +411,9 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
                 {/* Volume bar */}
                 {showVolume && (
                   <rect
-                    x={x - 4}
+                    x={x - barWidth / 2}
                     y={volY}
-                    width="8"
+                    width={barWidth}
                     height={volHeight}
                     fill={isUp ? 'url(#vol-grad-green)' : 'url(#vol-grad-red)'}
                     opacity={isHovered ? 1 : 0.75}
@@ -589,14 +428,14 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
                   x2={x}
                   y2={yLow}
                   stroke={candleColor}
-                  strokeWidth={isHovered ? '2' : '1.2'}
+                  strokeWidth={isHovered ? 2 : Math.min(1.2, barWidth / 2)}
                 />
 
                 {/* Candle Body */}
                 <rect
-                  x={x - 4}
+                  x={x - barWidth / 2}
                   y={bodyTop}
-                  width="8"
+                  width={barWidth}
                   height={bodyHeight}
                   fill={isUp ? '#16A34A' : '#DC2626'}
                   stroke={isHovered ? '#17211B' : candleColor}
@@ -658,14 +497,14 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
           )}
 
           {/* Right Y-axis live price tags */}
-          <g transform={`translate(695, ${pToY(activeBar?.c || currentData.currentPrice) - 8})`}>
+          <g transform={`translate(695, ${pToY(activeBar?.c || currentData.price) - 8})`}>
             <rect x="0" y="0" width="55" height="16" fill="#14532D" rx="2" />
             <text x="5" y="11" fill="#FFFFFF" fontSize="9" fontWeight="bold" fontFamily="monospace">
-              {(activeBar?.c || currentData.currentPrice).toFixed(2)}
+              {(activeBar?.c || currentData.price).toFixed(2)}
             </text>
           </g>
 
-          {showSMA50 && (
+          {showSMA50 && activeSma50 && (
             <g transform={`translate(695, ${pToY(activeSma50 || 0) - 8})`}>
               <rect x="0" y="0" width="55" height="16" fill="#166534" rx="2" />
               <text x="5" y="11" fill="#DCFCE7" fontSize="9" fontWeight="bold" fontFamily="monospace">
@@ -674,7 +513,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
             </g>
           )}
 
-          {showSMA200 && (
+          {showSMA200 && activeSma200 && (
             <g transform={`translate(695, ${pToY(activeSma200 || 0) - 8})`}>
               <rect x="0" y="0" width="55" height="16" fill="#D97706" rx="2" />
               <text x="5" y="11" fill="#FEF3C7" fontSize="9" fontWeight="bold" fontFamily="monospace">
@@ -700,7 +539,7 @@ export const DashboardMainChart: React.FC<DashboardMainChartProps> = ({
                   textAnchor="middle"
                   fontFamily="sans-serif"
                 >
-                  {c.date.slice(5)}
+                  {candles.length > 1 && activeTimeframe === 'MAX' ? c.date.slice(0, 7) : c.date.slice(5)}
                 </text>
               );
             })}

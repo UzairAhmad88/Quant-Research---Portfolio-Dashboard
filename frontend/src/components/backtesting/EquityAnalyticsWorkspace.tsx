@@ -88,6 +88,7 @@ export const EquityAnalyticsWorkspace: React.FC<EquityAnalyticsWorkspaceProps> =
         borderColor: '#E2E8F0',
       },
       timeScale: {
+        minBarSpacing: 0.1,
         borderColor: '#E2E8F0',
         timeVisible: true,
       },
@@ -166,7 +167,6 @@ export const EquityAnalyticsWorkspace: React.FC<EquityAnalyticsWorkspaceProps> =
             position: isBuy ? 'belowBar' : 'aboveBar',
             color: isBuy ? '#166534' : '#DC2626',
             shape: isBuy ? 'arrowUp' : 'arrowDown',
-            text: `${t.side} @ $${t.execution_price.toFixed(2)}`,
           });
         }
       });

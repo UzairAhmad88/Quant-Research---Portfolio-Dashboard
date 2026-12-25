@@ -4,9 +4,28 @@
  * and endpoint URL generation for research data exports.
  */
 
+import { backendEnabled } from '../lib/backend';
+
 const API_BASE = '/api/v1';
 
+function save(blob: Blob, filename: string) {
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(blobUrl);
+}
+
 export async function triggerDownload(url: string, fallbackFilename: string = 'export'): Promise<void> {
+  if (!backendEnabled) {
+    const { localExport } = await import('./localExport');
+    const file = await localExport(url);
+    save(new Blob([file.content], { type: file.type }), file.filename);
+    return;
+  }
   const response = await fetch(url);
   if (!response.ok) {
     let errorDetail = 'Export generation failed.';
@@ -29,15 +48,7 @@ export async function triggerDownload(url: string, fallbackFilename: string = 'e
     }
   }
 
-  const blob = await response.blob();
-  const blobUrl = window.URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = blobUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.URL.revokeObjectURL(blobUrl);
+  save(await response.blob(), filename);
 }
 
 // 1. Market Data

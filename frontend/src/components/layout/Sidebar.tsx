@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   FlaskConical,
   BookOpen,
+  Sparkles,
   ChevronLeft,
   ChevronRight,
   X,
@@ -32,7 +33,8 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'Live Market', path: '/live-market', icon: Activity, section: 'RESEARCH' },
+  { name: 'AI Analyst', path: '/ai-analyst', icon: Sparkles },
+  { name: 'Market Monitor', path: '/live-market', icon: Activity, section: 'RESEARCH' },
   { name: 'Market Data', path: '/market-data', icon: Database, section: 'RESEARCH' },
   { name: 'Returns', path: '/returns', icon: TrendingUp, section: 'RESEARCH' },
   { name: 'Portfolio', path: '/portfolio', icon: PieChart, section: 'RESEARCH' },

@@ -1,15 +1,6 @@
 import { api } from './api';
-import {
-  computeRealLifeFeatures,
-  computeRealLifeRisk,
-  computeRealLifeRegimes,
-  computeRealLifeMonteCarlo,
-  computeRealLifeParameterSweep,
-  QUANT_GLOSSARY,
-  getStoredExperiments,
-  saveStoredExperiment,
-  getRealLifeDataLineage,
-} from '../lib/realLifeEngine';
+import { ensureBars, QUANT_GLOSSARY, getStoredExperiments, saveStoredExperiment } from '../lib/realLifeEngine';
+import { dataLineage, exploreFeature, marketRegimes, monteCarlo, parameterSweep, riskAnalysis } from '../lib/analytics';
 
 export interface WatchlistItem {
   id: string;
@@ -363,7 +354,8 @@ export const workstationService = {
         window,
       });
     } catch {}
-    return computeRealLifeFeatures(symbol, featureName, window);
+    await ensureBars(symbol);
+    return exploreFeature(symbol, featureName, window);
   },
 
   // Risk
@@ -381,7 +373,8 @@ export const workstationService = {
         portfolio_value: portfolioValue,
       });
     } catch {}
-    return computeRealLifeRisk(symbol, benchmarkSymbol, confidenceLevel, portfolioValue);
+    await ensureBars(symbol, benchmarkSymbol);
+    return riskAnalysis(symbol, benchmarkSymbol, confidenceLevel, portfolioValue);
   },
 
   // Regimes
@@ -394,7 +387,8 @@ export const workstationService = {
         vol_lookback: volLookback,
       });
     } catch {}
-    return computeRealLifeRegimes(symbol, fastMA, slowMA, volLookback);
+    await ensureBars(symbol);
+    return marketRegimes(symbol, fastMA, slowMA, volLookback);
   },
 
   // Monte Carlo
@@ -406,7 +400,8 @@ export const workstationService = {
         initial_capital: initialCapital,
       });
     } catch {}
-    return computeRealLifeMonteCarlo(symbol, count, initialCapital);
+    await ensureBars(symbol);
+    return monteCarlo(symbol, count, initialCapital);
   },
 
   // Parameter Sweep
@@ -422,7 +417,8 @@ export const workstationService = {
         slow_range: slowRange,
       });
     } catch {}
-    return computeRealLifeParameterSweep(symbol, fastRange, slowRange);
+    await ensureBars(symbol);
+    return parameterSweep(symbol, fastRange, slowRange);
   },
 
   // Glossary & Learning
@@ -455,6 +451,7 @@ export const workstationService = {
     try {
       return await api.get<DataLineage>(`/workstation/data-lineage/${symbol}`);
     } catch {}
-    return getRealLifeDataLineage(symbol);
+    await ensureBars(symbol);
+    return dataLineage(symbol);
   },
 };

@@ -1,78 +1,31 @@
 import React from 'react';
-import { ArrowRight, FileText, LineChart, Network, Scale, FlaskConical, Play } from 'lucide-react';
+import { ArrowRight, Sparkles, LineChart, Network, Scale, FlaskConical, Play } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
+import { adjClose, returnStats, simpleReturns } from '../../lib/quantCore.mjs';
+import { getHistoricalBars } from '../../lib/realLifeEngine';
 
 export const RecentResearchWidget: React.FC = () => {
   const navigate = useNavigate();
 
+  const vol = returnStats(simpleReturns(getHistoricalBars('AAPL').slice(-253).map(adjClose))).annualized_volatility;
   const researchItems = [
-    {
-      id: 1,
-      title: 'AAPL Moving Average Strategy',
-      subtitle: 'SMA (20/50) Fast Crossover Signals',
-      time: 'Today 14:12',
-      icon: FileText,
-      iconColor: 'text-[#166534]',
-      iconBg: 'bg-[#DCFCE7]',
-      status: 'Ready',
-      route: '/strategies?strategy=SMA_CROSSOVER&symbol=AAPL',
-    },
-    {
-      id: 2,
-      title: 'AAPL Volatility Analysis',
-      subtitle: 'Annualized σ: 18.17% (20D Rolling)',
-      time: 'Today 13:47',
-      icon: LineChart,
-      iconColor: 'text-[#D97706]',
-      iconBg: 'bg-[#FEF3C7]',
-      status: 'Ready',
-      route: '/volatility?symbol=AAPL',
-    },
-    {
-      id: 3,
-      title: 'Multi-Asset Correlation Matrix',
-      subtitle: 'AAPL, MSFT, NVDA, SPY, QQQ',
-      time: 'Today 11:23',
-      icon: Network,
-      iconColor: 'text-[#15803D]',
-      iconBg: 'bg-[#DCFCE7]',
-      status: 'Ready',
-      route: '/correlation',
-    },
-    {
-      id: 4,
-      title: 'Return Analysis vs SPY',
-      subtitle: 'CAGR: +49.95% | Alpha: +28.4%',
-      time: 'Today 10:18',
-      icon: Scale,
-      iconColor: 'text-[#14532D]',
-      iconBg: 'bg-[#F0FDF4]',
-      status: 'Ready',
-      route: '/returns?symbol=AAPL',
-    },
-    {
-      id: 5,
-      title: 'SMA Backtest Simulation',
-      subtitle: 'Sharpe: 0.4388 | Return: +13.08%',
-      time: 'Yesterday 16:42',
-      icon: FlaskConical,
-      iconColor: 'text-[#2563EB]',
-      iconBg: 'bg-[#DBEAFE]',
-      status: 'Ready',
-      route: '/backtesting?symbol=AAPL',
-    },
+    { id: 1, title: 'AI research report', subtitle: 'Plain-language summary of any stock', icon: Sparkles, iconColor: 'text-[#166534]', iconBg: 'bg-[#DCFCE7]', route: '/ai-analyst' },
+    { id: 2, title: 'AAPL volatility', subtitle: `Last 12 months: ${(vol * 100).toFixed(1)}% annualized`, icon: LineChart, iconColor: 'text-[#D97706]', iconBg: 'bg-[#FEF3C7]', route: '/volatility?symbol=AAPL' },
+    { id: 3, title: 'Correlation matrix', subtitle: 'How closely assets move together', icon: Network, iconColor: 'text-[#15803D]', iconBg: 'bg-[#DCFCE7]', route: '/correlation' },
+    { id: 4, title: 'Risk engine', subtitle: 'Value at Risk, beta and drawdown', icon: Scale, iconColor: 'text-[#14532D]', iconBg: 'bg-[#F0FDF4]', route: '/risk' },
+    { id: 5, title: 'Moving average backtest', subtitle: 'Test a rule on past prices', icon: FlaskConical, iconColor: 'text-[#2563EB]', iconBg: 'bg-[#DBEAFE]', route: '/backtesting?symbol=AAPL' },
   ];
 
   return (
     <div className="bg-white border border-[#E5E7EB] rounded-[10px] p-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between">
       {/* Header */}
       <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
-        <h3 className="text-sm font-bold text-[#17211B] tracking-tight">Recent Research</h3>
+        <h3 className="text-sm font-bold text-[#17211B] tracking-tight">Start Research</h3>
         <Link
-          to="/backtesting"
+          to="/research"
           className="text-xs text-[#14532D] hover:text-[#166534] flex items-center gap-1 font-semibold group transition-colors"
         >
-          All Models <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+          Notebook <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
         </Link>
       </div>
 
@@ -101,10 +54,9 @@ export const RecentResearchWidget: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[10px] text-[#64748B] font-mono-num hidden sm:inline">{item.time}</span>
                 <span className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-[#166534] bg-[#DCFCE7] border border-[#86EFAC] rounded group-hover:bg-[#14532D] group-hover:text-white group-hover:border-[#14532D] transition-all">
                   <Play className="w-2.5 h-2.5 fill-current" />
-                  <span>Launch</span>
+                  <span>Open</span>
                 </span>
               </div>
             </div>

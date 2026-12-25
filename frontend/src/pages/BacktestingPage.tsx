@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageContainer } from '../components/layout/PageContainer';
-import { Badge } from '../components/ui/Badge';
 import { BacktestConfigPanel } from '../components/backtesting/BacktestConfigPanel';
 import { BacktestSummaryCard } from '../components/backtesting/BacktestSummaryCard';
 import { PerformanceMetricsCard } from '../components/backtesting/PerformanceMetricsCard';
@@ -175,7 +174,6 @@ export const BacktestingPage: React.FC = () => {
       eyebrow="Historical Simulation & Performance Engine"
       title="Backtest Research Workstation & Reporting System"
       description="Consolidated quantitative backtest research workspace providing interactive equity/drawdown trajectories, performance risk metrics, and structured reproducible research reports."
-      action={<Badge variant="success">Phase 05 — Step 20 Active</Badge>}
     >
       <div className="col-span-12 space-y-3">
         <Breadcrumbs

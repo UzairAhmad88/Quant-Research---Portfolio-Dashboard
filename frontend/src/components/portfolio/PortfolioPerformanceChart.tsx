@@ -44,6 +44,7 @@ export const PortfolioPerformanceChart: React.FC<PortfolioPerformanceChartProps>
           scaleMargins: { top: 0.1, bottom: 0.1 },
         },
         timeScale: {
+          minBarSpacing: 0.1,
           borderColor: '#E2E8F0',
           timeVisible: true,
           secondsVisible: false,

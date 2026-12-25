@@ -48,7 +48,7 @@ export const IngestionDetailModal: React.FC<IngestionDetailModalProps> = ({ log,
           <div className="flex items-center justify-between p-2 bg-forest-50/50 rounded-lg border border-forest-100">
             <span className="text-text-secondary">Requested Window</span>
             <span className="text-text-primary font-medium">
-              {new Date(log.requested_start).toLocaleDateString()} $\rightarrow$ {new Date(log.requested_end).toLocaleDateString()}
+              {new Date(log.requested_start).toLocaleDateString()} to {new Date(log.requested_end).toLocaleDateString()}
             </span>
           </div>
 

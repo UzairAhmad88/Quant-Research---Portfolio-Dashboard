@@ -11,13 +11,20 @@ import {
   computeRealLifeReturns,
   getStoredPortfolios,
   saveStoredPortfolios,
-  computeRealLifePortfolioAnalytics,
-  computeRealLifeCorrelationMatrix,
-  computeRealLifePairwiseCorrelation,
-  computeRealLifeRollingCorrelation,
-  computeRealLifeVolatility,
-  computeRealLifeMovingAverageStrategy,
+  ensureBars,
+  dataSourceOf,
+  instrumentInfo,
+  normalizeSymbol,
 } from './realLifeEngine';
+import {
+  correlationMatrix,
+  movingAverageStrategy,
+  pairwiseCorrelation,
+  portfolioAnalytics,
+  rollingCorrelation,
+  volatility,
+} from './analytics';
+import { backendFetch } from './backend';
 
 export interface PaginatedApiItems<T> {
   items: T[];
@@ -288,11 +295,11 @@ export interface LatestMarketDataResponse {
   warning?: string;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1');
+import { API_BASE_URL } from './backend';
 
 export async function fetchHealth(): Promise<HealthResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/health`);
+    const response = await backendFetch(`${API_BASE_URL}/health`);
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     return await response.json();
   } catch {
@@ -308,7 +315,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
 
 export async function fetchReadiness(): Promise<HealthResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/health/ready`);
+    const response = await backendFetch(`${API_BASE_URL}/health/ready`);
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     return await response.json();
   } catch {
@@ -337,7 +344,7 @@ export async function fetchInstruments(params?: {
     if (params?.limit) query.append('limit', String(params.limit));
     if (params?.offset) query.append('offset', String(params.offset));
 
-    const response = await fetch(`${API_BASE_URL}/instruments?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/instruments?${query.toString()}`);
     if (response.ok) {
       const data = await response.json();
       if (data && Array.isArray(data.items) && data.items.length > 0) {
@@ -371,7 +378,7 @@ export async function createInstrument(data: {
   provider_symbol?: string;
 }): Promise<InstrumentItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/instruments`, {
+    const response = await backendFetch(`${API_BASE_URL}/instruments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -400,7 +407,7 @@ export async function updateInstrument(
   data: { active?: boolean; name?: string; exchange?: string; provider_symbol?: string }
 ): Promise<InstrumentItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/instruments/${instrumentId}`, {
+    const response = await backendFetch(`${API_BASE_URL}/instruments/${instrumentId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -433,7 +440,7 @@ export async function searchInstruments(queryStr: string, provider: string = 'ya
   if (!queryStr.trim()) return [];
   try {
     const query = new URLSearchParams({ q: queryStr, provider });
-    const response = await fetch(`${API_BASE_URL}/instruments/search?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/instruments/search?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
@@ -452,9 +459,9 @@ export async function searchInstruments(queryStr: string, provider: string = 'ya
 }
 
 export async function fetchMarketData(payload: MarketDataFetchPayload): Promise<MarketDataFetchResponse> {
-  const sym = (payload.symbol || payload.instrument_id || 'TSLA').toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym = normalizeSymbol(payload.symbol || payload.instrument_id || 'TSLA');
   try {
-    const response = await fetch(`${API_BASE_URL}/market-data/fetch`, {
+    const response = await backendFetch(`${API_BASE_URL}/market-data/fetch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -462,6 +469,7 @@ export async function fetchMarketData(payload: MarketDataFetchPayload): Promise<
     if (response.ok) return await response.json();
   } catch {}
 
+  await ensureBars(sym);
   const bars = getHistoricalBars(sym);
   return {
     message: `Market data successfully synchronized for ${sym}`,
@@ -505,14 +513,15 @@ export async function queryMarketData(params: {
     if (params.limit) query.append('limit', String(params.limit));
     if (params.offset) query.append('offset', String(params.offset));
 
-    const response = await fetch(`${API_BASE_URL}/market-data?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data?${query.toString()}`);
     if (response.ok) {
       const data = await response.json();
       if (data && Array.isArray(data.items) && data.items.length > 0) return data;
     }
   } catch {}
 
-  const sym = (params.instrument_id || 'TSLA').toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym = normalizeSymbol(params.instrument_id || 'TSLA');
+  await ensureBars(sym);
   const allBars = getHistoricalBars(sym);
   const filtered = filterBarsByDate(allBars, params.start_date, params.end_date);
 
@@ -529,15 +538,16 @@ export async function queryMarketData(params: {
 }
 
 export async function fetchCoverage(instrumentId: string, startDate?: string, endDate?: string): Promise<CoverageInfo> {
-  const sym = instrumentId.toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym =normalizeSymbol(instrumentId);
   try {
     const query = new URLSearchParams();
     if (startDate) query.append('start_date', startDate);
     if (endDate) query.append('end_date', endDate);
-    const response = await fetch(`${API_BASE_URL}/market-data/${instrumentId}/coverage?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/${instrumentId}/coverage?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
+  await ensureBars(sym);
   const bars = getHistoricalBars(sym);
   return {
     instrument_id: instrumentId,
@@ -555,7 +565,7 @@ export async function fetchProviderCapabilities(provider?: string): Promise<Prov
   try {
     const query = new URLSearchParams();
     if (provider) query.append('provider', provider);
-    const response = await fetch(`${API_BASE_URL}/market-data/providers/capabilities?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/providers/capabilities?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
@@ -564,11 +574,11 @@ export async function fetchProviderCapabilities(provider?: string): Promise<Prov
       provider_name: 'yahoo_finance',
       historical: true,
       latest: true,
-      intraday: true,
-      streaming: true,
-      supported_frequencies: ['DAILY', 'HOURLY', '15MIN', '5MIN', '1MIN'],
+      intraday: false,
+      streaming: false,
+      supported_frequencies: ['DAILY'],
       delayed_data: true,
-      real_time_data: true,
+      real_time_data: false,
     },
   ];
 }
@@ -580,7 +590,7 @@ export async function fetchLatestMarketData(params: {
   force_refresh?: boolean;
   provider?: string;
 }): Promise<LatestMarketDataResponse> {
-  const sym = (params.symbol || params.instrument_id || 'TSLA').toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym = normalizeSymbol(params.symbol || params.instrument_id || 'TSLA');
   try {
     const query = new URLSearchParams();
     if (params.instrument_id) query.append('instrument_id', params.instrument_id);
@@ -589,10 +599,11 @@ export async function fetchLatestMarketData(params: {
     if (params.force_refresh !== undefined) query.append('force_refresh', String(params.force_refresh));
     if (params.provider) query.append('provider', params.provider);
 
-    const response = await fetch(`${API_BASE_URL}/market-data/latest?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/latest?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
+  await ensureBars(sym);
   const bars = getHistoricalBars(sym);
   const lastBar = bars[bars.length - 1] || { close: 250, open: 248, high: 255, low: 246, volume: 50000000 };
   const prevBar = bars[bars.length - 2] || { close: 248 };
@@ -602,9 +613,9 @@ export async function fetchLatestMarketData(params: {
   return {
     instrument_id: params.instrument_id || `inst-${sym.toLowerCase()}`,
     symbol: sym,
-    name: `${sym} Asset`,
-    asset_type: sym.includes('BTC') ? 'CRYPTO' : sym === 'SPY' ? 'ETF' : 'EQUITY',
-    exchange: 'NASDAQ',
+    name: instrumentInfo(sym).name,
+    asset_type: instrumentInfo(sym).asset_type,
+    exchange: instrumentInfo(sym).exchange,
     currency: 'USD',
     price: lastBar.close,
     open: lastBar.open,
@@ -615,14 +626,15 @@ export async function fetchLatestMarketData(params: {
     volume: lastBar.volume,
     previous_close: prevBar.close,
     change: Number(change.toFixed(2)),
-    change_pct: Number(changePct.toFixed(2)),
+    change_pct: changePct / 100,
     market_timestamp: lastBar.timestamp || new Date().toISOString(),
     received_at: new Date().toISOString(),
     frequency: params.frequency || 'DAILY',
-    provider: params.provider || 'yahoo_finance',
-    freshness: 'CURRENT',
-    quality: 'GOOD',
+    provider: dataSourceOf(sym) === 'live' ? 'yahoo_finance' : 'simulated',
+    freshness: dataSourceOf(sym) === 'live' ? 'RECENT' : 'UNAVAILABLE',
+    quality: dataSourceOf(sym) === 'live' ? 'GOOD' : 'GOOD_WITH_WARNINGS',
     is_cached: true,
+    warning: dataSourceOf(sym) === 'live' ? undefined : 'Live prices are unavailable. Simulated sample data is shown.',
   };
 }
 
@@ -644,44 +656,47 @@ export async function fetchLatestMarketDataBatch(params: {
 }
 
 export async function fetchIngestionLogs(instrumentId: string, limit: number = 20): Promise<IngestionLogItem[]> {
-  const sym = instrumentId.toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym =normalizeSymbol(instrumentId);
   try {
     const query = new URLSearchParams({ limit: String(limit) });
-    const response = await fetch(`${API_BASE_URL}/market-data/${instrumentId}/ingestions?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/${instrumentId}/ingestions?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
+  await ensureBars(sym);
+  const bars = getHistoricalBars(sym);
   return [
     {
       id: `ing-log-1-${sym.toLowerCase()}`,
       instrument_id: instrumentId,
-      provider: 'yahoo_finance',
-      requested_start: '2021-01-04',
-      requested_end: new Date().toISOString().slice(0, 10),
-      actual_start: '2021-01-04',
-      actual_end: new Date().toISOString().slice(0, 10),
+      provider: bars[0].provider,
+      requested_start: bars[0].timestamp.slice(0, 10),
+      requested_end: bars[bars.length - 1].timestamp.slice(0, 10),
+      actual_start: bars[0].timestamp.slice(0, 10),
+      actual_end: bars[bars.length - 1].timestamp.slice(0, 10),
       frequency: 'DAILY',
-      rows_received: 1350,
-      rows_inserted: 1350,
+      rows_received: bars.length,
+      rows_inserted: bars.length,
       rows_skipped: 0,
       rows_invalid: 0,
-      duration_ms: 142,
+      duration_ms: 0,
       status: 'SUCCESS',
-      created_at: new Date().toISOString(),
+      created_at: bars[0].retrieved_at ?? new Date().toISOString(),
     },
   ];
 }
 
 export async function exportMarketDataCsv(instrumentId: string, startDate?: string, endDate?: string): Promise<string> {
-  const sym = instrumentId.toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym =normalizeSymbol(instrumentId);
   try {
     const query = new URLSearchParams();
     if (startDate) query.append('start_date', startDate);
     if (endDate) query.append('end_date', endDate);
-    const response = await fetch(`${API_BASE_URL}/market-data/${instrumentId}/export?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/${instrumentId}/export?${query.toString()}`);
     if (response.ok) return await response.text();
   } catch {}
 
+  await ensureBars(sym);
   const allBars = getHistoricalBars(sym);
   const bars = filterBarsByDate(allBars, startDate, endDate);
   let csv = 'timestamp,open,high,low,close,adjusted_close,volume\n';
@@ -697,15 +712,16 @@ export async function fetchMarketDataQuality(
   endDate?: string,
   frequency: string = 'DAILY'
 ): Promise<QualityReportItem> {
-  const sym = instrumentId.toUpperCase().replace('INST-', '').replace('CUSTOM-', '');
+  const sym =normalizeSymbol(instrumentId);
   try {
     const query = new URLSearchParams({ frequency });
     if (startDate) query.append('start_date', startDate);
     if (endDate) query.append('end_date', endDate);
-    const response = await fetch(`${API_BASE_URL}/market-data/${instrumentId}/quality?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/${instrumentId}/quality?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
+  await ensureBars(sym);
   const bars = getHistoricalBars(sym);
   return {
     status: 'GOOD',
@@ -735,7 +751,7 @@ export async function fetchIngestionDetail(
   ingestionId: string
 ): Promise<IngestionDetailItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/market-data/${instrumentId}/ingestions/${ingestionId}`);
+    const response = await backendFetch(`${API_BASE_URL}/market-data/${instrumentId}/ingestions/${ingestionId}`);
     if (response.ok) return await response.json();
   } catch {}
 
@@ -812,13 +828,14 @@ export async function fetchReturns(params: {
     if (params.return_type) query.append('return_type', params.return_type);
     if (params.frequency) query.append('frequency', params.frequency);
 
-    const response = await fetch(`${API_BASE_URL}/returns?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/returns?${query.toString()}`);
     if (response.ok) {
       const data = await response.json();
       if (data && Array.isArray(data.series) && data.series.length > 0) return data;
     }
   } catch {}
 
+  await ensureBars(params.instrument_id);
   return computeRealLifeReturns(params);
 }
 
@@ -946,7 +963,7 @@ export interface PortfolioAnalyticsResponse {
 export async function fetchPortfolios(activeOnly: boolean = true): Promise<PortfolioItem[]> {
   try {
     const query = new URLSearchParams({ active_only: String(activeOnly) });
-    const response = await fetch(`${API_BASE_URL}/portfolios?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/portfolios?${query.toString()}`);
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) return data;
@@ -958,7 +975,7 @@ export async function fetchPortfolios(activeOnly: boolean = true): Promise<Portf
 
 export async function fetchPortfolio(portfolioId: string): Promise<PortfolioItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/portfolios/${portfolioId}`);
+    const response = await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}`);
     if (response.ok) return await response.json();
   } catch {}
 
@@ -970,7 +987,7 @@ export async function fetchPortfolio(portfolioId: string): Promise<PortfolioItem
 
 export async function createPortfolio(payload: CreatePortfolioPayload): Promise<PortfolioItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/portfolios`, {
+    const response = await backendFetch(`${API_BASE_URL}/portfolios`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -1022,7 +1039,7 @@ export async function createPortfolio(payload: CreatePortfolioPayload): Promise<
 
 export async function updatePortfolio(portfolioId: string, payload: UpdatePortfolioPayload): Promise<PortfolioItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/portfolios/${portfolioId}`, {
+    const response = await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -1046,7 +1063,7 @@ export async function updatePortfolio(portfolioId: string, payload: UpdatePortfo
 
 export async function deletePortfolio(portfolioId: string): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/portfolios/${portfolioId}`, { method: 'DELETE' });
+    await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}`, { method: 'DELETE' });
   } catch {}
 
   const current = getStoredPortfolios().filter((p) => p.id !== portfolioId);
@@ -1055,7 +1072,7 @@ export async function deletePortfolio(portfolioId: string): Promise<void> {
 
 export async function addPortfolioHolding(portfolioId: string, payload: CreateHoldingPayload): Promise<PortfolioHoldingItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings`, {
+    const response = await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -1072,8 +1089,8 @@ export async function addPortfolioHolding(portfolioId: string, payload: CreateHo
     portfolio_id: port.id,
     instrument_id: payload.instrument_id,
     symbol: sym,
-    name: `${sym} Asset`,
-    asset_type: 'EQUITY',
+    name: instrumentInfo(sym).name,
+    asset_type: instrumentInfo(sym).asset_type,
     quantity: payload.quantity,
     entry_price: payload.entry_price,
     entry_date: payload.entry_date || new Date().toISOString().slice(0, 10),
@@ -1096,7 +1113,7 @@ export async function updatePortfolioHolding(
   payload: UpdateHoldingPayload
 ): Promise<PortfolioHoldingItem> {
   try {
-    const response = await fetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings/${holdingId}`, {
+    const response = await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings/${holdingId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -1121,7 +1138,7 @@ export async function updatePortfolioHolding(
 
 export async function deletePortfolioHolding(portfolioId: string, holdingId: string): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings/${holdingId}`, { method: 'DELETE' });
+    await backendFetch(`${API_BASE_URL}/portfolios/${portfolioId}/holdings/${holdingId}`, { method: 'DELETE' });
   } catch {}
 
   const current = getStoredPortfolios();
@@ -1144,11 +1161,13 @@ export async function fetchPortfolioAnalytics(params: {
     if (params.end_date) query.append('end_date', params.end_date);
     if (params.price_source) query.append('price_source', params.price_source);
 
-    const response = await fetch(`${API_BASE_URL}/portfolios/${params.portfolio_id}/analytics?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/portfolios/${params.portfolio_id}/analytics?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifePortfolioAnalytics(params.portfolio_id);
+  const port = getStoredPortfolios().find((p) => p.id === params.portfolio_id);
+  await ensureBars('SPY', ...(port?.holdings ?? []).map((h) => h.symbol));
+  return portfolioAnalytics(params.portfolio_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -1233,11 +1252,12 @@ export async function fetchCorrelationMatrix(params: {
     if (params.price_source) query.append('price_source', params.price_source);
     if (params.alignment_mode) query.append('alignment_mode', params.alignment_mode);
 
-    const response = await fetch(`${API_BASE_URL}/correlation?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/correlation?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifeCorrelationMatrix(params);
+  await ensureBars(...params.instrument_ids);
+  return correlationMatrix(params);
 }
 
 export async function fetchPairwiseCorrelation(params: {
@@ -1258,11 +1278,12 @@ export async function fetchPairwiseCorrelation(params: {
     if (params.return_type) query.append('return_type', params.return_type);
     if (params.price_source) query.append('price_source', params.price_source);
 
-    const response = await fetch(`${API_BASE_URL}/correlation/pair?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/correlation/pair?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifePairwiseCorrelation(params);
+  await ensureBars(params.instrument_a, params.instrument_b);
+  return pairwiseCorrelation(params);
 }
 
 export async function fetchRollingCorrelation(params: {
@@ -1285,11 +1306,12 @@ export async function fetchRollingCorrelation(params: {
     if (params.return_type) query.append('return_type', params.return_type);
     if (params.price_source) query.append('price_source', params.price_source);
 
-    const response = await fetch(`${API_BASE_URL}/correlation/rolling?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/correlation/rolling?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifeRollingCorrelation(params);
+  await ensureBars(params.instrument_a, params.instrument_b);
+  return rollingCorrelation(params);
 }
 
 // ---------------------------------------------------------------------------
@@ -1397,11 +1419,12 @@ export async function fetchVolatilityAnalytics(params: {
     if (params.rolling_window) query.append('rolling_window', String(params.rolling_window));
     if (params.annualized !== undefined) query.append('annualized', String(params.annualized));
 
-    const response = await fetch(`${API_BASE_URL}/volatility?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/volatility?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifeVolatility(params);
+  await ensureBars(params.instrument_id, ...(params.instrument_ids ?? []));
+  return volatility(params);
 }
 
 // ---------------------------------------------------------------------------
@@ -1427,6 +1450,7 @@ export interface StrategyObservation {
 
 export interface StrategySummary {
   instrument_id: string;
+  strategy_configuration_id?: string;
   symbol: string;
   name?: string | null;
   asset_type: string;
@@ -1474,9 +1498,10 @@ export async function fetchMovingAverageStrategy(params: {
     if (params.fast_window) query.append('fast_window', String(params.fast_window));
     if (params.slow_window) query.append('slow_window', String(params.slow_window));
 
-    const response = await fetch(`${API_BASE_URL}/strategies/moving-average?${query.toString()}`);
+    const response = await backendFetch(`${API_BASE_URL}/strategies/moving-average?${query.toString()}`);
     if (response.ok) return await response.json();
   } catch {}
 
-  return computeRealLifeMovingAverageStrategy(params);
+  await ensureBars(params.instrument_id);
+  return movingAverageStrategy(params);
 }

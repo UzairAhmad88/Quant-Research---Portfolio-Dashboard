@@ -65,6 +65,7 @@ export const ReturnChart: React.FC<ReturnChartProps> = ({
         horzLine: { color: '#14532D', width: 1, style: 3 },
       },
       timeScale: {
+        minBarSpacing: 0.1,
         borderColor: '#E5E7EB',
         timeVisible: false,
         secondsVisible: false,

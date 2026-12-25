@@ -179,8 +179,7 @@ export const MarketDataPage: React.FC = () => {
         frequency: frequency,
         start_date: new Date(startDate).toISOString(),
         end_date: new Date(endDate).toISOString(),
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
+        limit: 10000, // the chart needs the whole range; the table pages through it below
       });
 
       // Apply sorting if needed
@@ -212,7 +211,7 @@ export const MarketDataPage: React.FC = () => {
 
   useEffect(() => {
     loadWorkspaceData();
-  }, [selectedInstrument, startDate, endDate, page, sortOrder, frequency]);
+  }, [selectedInstrument, startDate, endDate, sortOrder, frequency]);
 
   // Date Range Presets Handler
   const handlePresetChange = (preset: string) => {
@@ -453,7 +452,7 @@ export const MarketDataPage: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-3">
-                      <h2 className="text-xl font-bold font-mono-num text-[#F8FAFC]">{selectedInstrument.symbol}</h2>
+                      <h2 className="text-xl font-bold font-mono-num text-[#17211B]">{selectedInstrument.symbol}</h2>
                       <Badge variant="info">{selectedInstrument.asset_type}</Badge>
                       <Badge variant={selectedInstrument.active ? 'success' : 'danger'}>
                         {selectedInstrument.active ? 'ACTIVE' : 'INACTIVE'}
@@ -470,7 +469,7 @@ export const MarketDataPage: React.FC = () => {
                       disabled={isDeactivating}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors border ${
                         selectedInstrument.active
-                          ? 'bg-[#7F1D1D]/20 text-[#F87171] border-[#EF4444]/40 hover:bg-[#7F1D1D]/40'
+                          ? 'bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEE2E2]'
                           : 'bg-[#14532D]/20 text-[#4ADE80] border-[#22C55E]/40 hover:bg-[#14532D]/40'
                       }`}
                     >
@@ -601,7 +600,7 @@ export const MarketDataPage: React.FC = () => {
                 </div>
 
                 {fetchError && (
-                  <div className="mt-3 p-3 bg-[#7F1D1D]/30 border border-[#EF4444]/40 rounded-lg text-xs text-[#FCA5A5] flex items-start gap-2">
+                  <div className="mt-3 p-3 bg-[#FEE2E2] border border-[#FECACA] rounded-lg text-xs text-[#991B1B] flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 text-[#EF4444] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold block">Acquisition Failure:</span>
@@ -617,10 +616,10 @@ export const MarketDataPage: React.FC = () => {
                   <div className="flex items-center gap-2 text-text-secondary">
                     <Database className="h-4 w-4 text-forest-700 shrink-0" />
                     <div>
-                      <span className="text-text-primary font-medium">PostgreSQL Coverage: </span>
+                      <span className="text-text-primary font-medium">Price history: </span>
                       {coverage.min_timestamp ? (
                         <span>
-                          {new Date(coverage.min_timestamp).toLocaleDateString()} $\rightarrow$ {new Date(coverage.max_timestamp!).toLocaleDateString()} ({coverage.total_bars} bars stored)
+                          {new Date(coverage.min_timestamp).toLocaleDateString()} to {new Date(coverage.max_timestamp!).toLocaleDateString()} ({coverage.total_bars} bars stored)
                         </span>
                       ) : (
                         <span className="text-amber-700">No historical data stored in DB</span>
@@ -754,7 +753,7 @@ export const MarketDataPage: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60 font-mono-num text-text-primary">
-                        {bars.map((bar) => (
+                        {bars.slice((page - 1) * pageSize, page * pageSize).map((bar) => (
                           <tr key={bar.id} className="hover:bg-forest-50/40 transition-colors">
                             <td className="py-2 px-3 text-text-secondary">
                               {new Date(bar.timestamp).toLocaleDateString()}

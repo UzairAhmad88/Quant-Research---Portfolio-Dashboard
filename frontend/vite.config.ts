@@ -1,10 +1,15 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { devApi } from './devApi.mjs';
+
+const root = path.resolve(__dirname, '..');
+// Server-side variables for the local API only. They are not exposed to the browser bundle.
+for (const [key, value] of Object.entries(loadEnv('development', root, 'GEMINI_'))) process.env[key] ??= value;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devApi(root)],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

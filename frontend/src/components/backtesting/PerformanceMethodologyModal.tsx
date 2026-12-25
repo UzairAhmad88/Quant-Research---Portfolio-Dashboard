@@ -1,6 +1,5 @@
 import React from 'react';
 import { X, BookOpen, Calculator, ShieldCheck } from 'lucide-react';
-import { Badge } from '../ui/Badge';
 
 interface PerformanceMethodologyModalProps {
   isOpen: boolean;
@@ -20,7 +19,6 @@ export const PerformanceMethodologyModal: React.FC<PerformanceMethodologyModalPr
             <h3 className="text-lg font-semibold text-text-primary font-mono">
               Quantitative Evaluation Engine — Calculation Methodology
             </h3>
-            <Badge variant="outline" className="font-mono text-xs">Step 18 Standard</Badge>
           </div>
           <button
             onClick={onClose}

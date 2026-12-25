@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { portfolioHeadline, quote, signedPct } from '../../lib/analytics';
 
 
 interface MetricSparklineProps {
@@ -68,76 +69,26 @@ export const DashboardKPIBar: React.FC<DashboardKPIBarProps> = ({ onSelectInstru
   const navigate = useNavigate();
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
 
-  const kpis = [
-    {
-      id: 'spy',
-      label: 'S&P 500 (SPY)',
-      value: '588.42',
-      change: '+2.58 (+0.44%)',
-      isPositive: true,
-      sparkColor: '#16A34A',
-      sparkData: [540, 545, 552, 548, 560, 568, 574, 572, 580, 584, 588],
-      gradientId: 'spark-spy',
-      route: '/market-data?symbol=SPY',
-      symbol: 'SPY',
-    },
-    {
-      id: 'qqq',
-      label: 'NASDAQ (QQQ)',
-      value: '512.18',
-      change: '+4.28 (+0.84%)',
-      isPositive: true,
-      sparkColor: '#16A34A',
-      sparkData: [460, 468, 475, 470, 485, 492, 498, 495, 502, 508, 512],
-      gradientId: 'spark-qqq',
-      route: '/market-data?symbol=QQQ',
-      symbol: 'QQQ',
-    },
-    {
-      id: 'portfolio',
-      label: 'Portfolio Value',
-      value: '$1,175,407.99',
-      change: '+17.54% Mark-to-Market',
-      isPositive: true,
-      sparkColor: '#14532D',
-      sparkData: [1000, 1020, 1045, 1030, 1070, 1095, 1120, 1110, 1140, 1162, 1175],
-      gradientId: 'spark-port',
-      route: '/portfolios',
-    },
-    {
-      id: 'returns',
-      label: 'Annualized Return',
-      value: '+49.95%',
-      change: 'Alpha: +28.4% vs Benchmark',
-      isPositive: true,
-      sparkColor: '#15803D',
-      sparkData: [15, 18, 22, 20, 26, 30, 35, 38, 42, 46, 50],
-      gradientId: 'spark-ret',
-      route: '/returns',
-    },
-    {
-      id: 'volatility',
-      label: 'Annualized Volatility',
-      value: '18.17%',
-      change: 'Daily σ: 1.14% (Low Risk)',
-      isPositive: true,
-      sparkColor: '#D97706',
-      sparkData: [24, 22, 20, 21, 19, 18, 19, 18.5, 18.2, 18.1, 18.17],
-      gradientId: 'spark-vol',
-      route: '/volatility',
-    },
-    {
-      id: 'sharpe',
-      label: 'Sharpe Ratio',
-      value: '1.42',
-      change: 'Sortino: 2.18 | Max DD: -18.45%',
-      isPositive: true,
-      sparkColor: '#166534',
-      sparkData: [0.8, 0.9, 1.0, 0.95, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.42],
-      gradientId: 'spark-sharpe',
-      route: '/backtesting',
-    },
-  ];
+  const kpis = useMemo(() => {
+    const { analytics: p, values, stats, rollingVolatility, rollingSharpe } = portfolioHeadline();
+    const market = (symbol: string, label: string) => {
+      const q = quote(symbol);
+      return {
+        id: symbol, label, value: q.price.toFixed(2), change: `${q.change >= 0 ? '+' : ''}${q.change.toFixed(2)} (${signedPct(q.changePct)})`,
+        isPositive: q.change >= 0, sparkData: q.spark, route: `/market-data?symbol=${symbol}`, symbol,
+      };
+    };
+    const spark = values.filter((_, i) => i % 10 === 0 || i === values.length - 1);
+    const total = p.summary.total_return * 100;
+    return [
+      market('SPY', 'S&P 500 (SPY)'),
+      market('QQQ', 'NASDAQ (QQQ)'),
+      { id: 'portfolio', label: 'Portfolio Value', value: `$${p.summary.current_portfolio_value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, change: `${signedPct(total)} since start`, isPositive: total >= 0, sparkData: spark, route: '/portfolio' },
+      { id: 'returns', label: 'Annualized Return', value: signedPct(stats.annualized_return * 100), change: 'Model portfolio', isPositive: stats.annualized_return >= 0, sparkData: spark, route: '/portfolio' },
+      { id: 'volatility', label: 'Annualized Volatility', value: `${(stats.annualized_volatility * 100).toFixed(2)}%`, change: `Daily: ${(stats.daily_volatility * 100).toFixed(2)}%`, isPositive: true, sparkData: rollingVolatility, route: '/volatility' },
+      { id: 'sharpe', label: 'Sharpe Ratio', value: stats.sharpe.toFixed(2), change: `Max drawdown: ${(stats.max_drawdown * 100).toFixed(1)}%`, isPositive: stats.sharpe >= 0, sparkData: rollingSharpe, route: '/risk' },
+    ].map((k) => ({ symbol: undefined as string | undefined, ...k, gradientId: `spark-${k.id}`, sparkColor: k.id === 'volatility' ? '#D97706' : k.isPositive ? '#16A34A' : '#DC2626' }));
+  }, []);
 
   const handleCardClick = (kpi: (typeof kpis)[0]) => {
     if (kpi.symbol && onSelectInstrument) {

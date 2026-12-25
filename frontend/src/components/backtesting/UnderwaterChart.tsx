@@ -45,6 +45,7 @@ export const UnderwaterChart: React.FC<UnderwaterChartProps> = ({
         borderColor: '#E2E8F0',
       },
       timeScale: {
+        minBarSpacing: 0.1,
         borderColor: '#E2E8F0',
         timeVisible: true,
       },

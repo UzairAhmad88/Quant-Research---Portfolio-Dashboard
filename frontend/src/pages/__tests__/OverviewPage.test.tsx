@@ -41,7 +41,7 @@ describe('Unified Quant Research Dashboard Overview Page', () => {
 
     expect(screen.getByText(/AAPL — Price Chart/i)).toBeDefined();
     expect(screen.getByText(/Market Data Status/i)).toBeDefined();
-    expect(screen.getByText(/Recent Research/i)).toBeDefined();
+    expect(screen.getByText(/Start Research/i)).toBeDefined();
     expect(screen.getByText(/Portfolio Allocation/i)).toBeDefined();
     expect(screen.getByText(/Performance vs Benchmark/i)).toBeDefined();
     expect(screen.getByText(/Top Instruments/i)).toBeDefined();

@@ -1,41 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { Sliders, Play, Flame } from 'lucide-react';
 import { workstationService, ParameterSweepResult } from '../services/workstationService';
+import { signedPct } from '../lib/analytics';
 
 export const StrategyLabPage: React.FC = () => {
   const [symbol, setSymbol] = useState('AAPL');
   const [sweepResult, setSweepResult] = useState<ParameterSweepResult | null>(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const runSweep = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await workstationService.runParameterSweep(symbol);
       setSweepResult(res);
-    } catch (e) {
-      // Fallback deterministic sweep result
-      setSweepResult({
-        tested_combinations_count: 20,
-        fast_range: [10, 20, 30, 40, 50],
-        slow_range: [50, 100, 150, 200],
-        best_combination: {
-          fast_window: 20,
-          slow_window: 50,
-          total_return_pct: 13.08,
-          annualized_volatility_pct: 18.42,
-          sharpe_ratio: 0.4388,
-          max_drawdown_pct: -18.45,
-          trade_count: 7,
-        },
-        matrix: [
-          { fast_window: 10, slow_window: 50, total_return_pct: 11.24, annualized_volatility_pct: 19.12, sharpe_ratio: 0.3812, max_drawdown_pct: -21.40, trade_count: 14 },
-          { fast_window: 20, slow_window: 50, total_return_pct: 13.08, annualized_volatility_pct: 18.42, sharpe_ratio: 0.4388, max_drawdown_pct: -18.45, trade_count: 7 },
-          { fast_window: 30, slow_window: 50, total_return_pct: 8.94, annualized_volatility_pct: 17.80, sharpe_ratio: 0.3120, max_drawdown_pct: -19.20, trade_count: 5 },
-          { fast_window: 20, slow_window: 100, total_return_pct: 15.42, annualized_volatility_pct: 16.90, sharpe_ratio: 0.5124, max_drawdown_pct: -16.20, trade_count: 4 },
-          { fast_window: 50, slow_window: 200, total_return_pct: 24.18, annualized_volatility_pct: 15.20, sharpe_ratio: 0.7410, max_drawdown_pct: -11.20, trade_count: 3 },
-        ],
-        methodology: 'Grid Optimization with Transaction Costs and 1-Day Execution Lag',
-      });
+    } catch {
+      setSweepResult(null);
+      setError('The calculation failed. Check the inputs and try again.');
     } finally {
       setLoading(false);
     }
@@ -55,10 +37,12 @@ export const StrategyLabPage: React.FC = () => {
             <h1 className="text-2xl font-bold text-[#17211B] tracking-tight">Strategy Parameter Sweep & Robustness Lab</h1>
           </div>
           <p className="text-xs text-[#64748B] mt-1">
-            Exhaustive parameter sensitivity matrix, walk-forward out-of-sample validation, and parameter stability analysis.
+            Backtests many moving average pairs on the same dates to show how sensitive results are to the chosen settings.
           </p>
         </div>
       </div>
+
+      {error && <p role="alert" className="px-3 py-2 text-xs rounded-md bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B]">{error}</p>}
 
       {/* Control Configuration Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white border border-[#E5E7EB] rounded-lg p-3.5 shadow-sm">
@@ -80,7 +64,7 @@ export const StrategyLabPage: React.FC = () => {
           <span>•</span>
           <span>Slow MA: 50 → 200</span>
           <span>•</span>
-          <span>Grid: 20 Combos</span>
+          <span>{sweepResult?.tested_combinations_count ?? 0} combinations</span>
         </div>
 
         <div className="sm:col-span-3 flex items-end">
@@ -104,10 +88,10 @@ export const StrategyLabPage: React.FC = () => {
             </div>
             <div>
               <div className="text-xs font-bold text-[#17211B]">
-                Optimal Parameter Combination (SMA {sweepResult.best_combination.fast_window} / {sweepResult.best_combination.slow_window})
+                Highest Sharpe ratio in this test (SMA {sweepResult.best_combination.fast_window} / {sweepResult.best_combination.slow_window})
               </div>
               <div className="text-[11px] text-[#166534] mt-0.5">
-                Evaluated under 0.1% commission and 0.05% execution slippage assumptions.
+                {sweepResult.methodology} The best past setting often does not stay the best.
               </div>
             </div>
           </div>
@@ -115,7 +99,7 @@ export const StrategyLabPage: React.FC = () => {
           <div className="flex items-center gap-4 text-xs font-mono-num">
             <div>
               <div className="text-[10px] text-[#64748B]">Total Return</div>
-              <strong className="text-[#15803D]">+{sweepResult.best_combination.total_return_pct.toFixed(2)}%</strong>
+              <strong className="text-[#15803D]">{signedPct(sweepResult.best_combination.total_return_pct)}</strong>
             </div>
             <div>
               <div className="text-[10px] text-[#64748B]">Sharpe Ratio</div>
@@ -157,7 +141,7 @@ export const StrategyLabPage: React.FC = () => {
                   <td className="py-2.5 px-2 font-bold text-[#17211B]">SMA ({row.fast_window})</td>
                   <td className="py-2.5 px-2 text-[#64748B]">SMA ({row.slow_window})</td>
                   <td className={`py-2.5 px-2 text-right font-bold ${row.total_return_pct >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
-                    +{row.total_return_pct.toFixed(2)}%
+                    {signedPct(row.total_return_pct)}
                   </td>
                   <td className="py-2.5 px-2 text-right text-[#17211B]">{row.annualized_volatility_pct.toFixed(2)}%</td>
                   <td className="py-2.5 px-2 text-right font-bold text-[#14532D]">{row.sharpe_ratio.toFixed(3)}</td>

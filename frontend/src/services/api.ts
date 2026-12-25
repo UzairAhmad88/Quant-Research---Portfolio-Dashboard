@@ -1,10 +1,11 @@
 import { parseApiError } from "../lib/apiClient";
+import { API_BASE_URL as API_BASE, backendFetch } from "../lib/backend";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:8000/api/v1" : "/api/v1");
+
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
-  const response = await fetch(url, {
+  const response = await backendFetch(url, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });

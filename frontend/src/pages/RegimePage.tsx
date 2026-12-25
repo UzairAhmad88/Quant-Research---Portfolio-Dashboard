@@ -8,32 +8,18 @@ export const RegimePage: React.FC = () => {
   const [slowMA, setSlowMA] = useState(200);
   const [volLookback, setVolLookback] = useState(20);
   const [regimeData, setRegimeData] = useState<RegimeAnalysisResult | null>(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const fetchRegimes = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await workstationService.detectRegimes(symbol, fastMA, slowMA, volLookback);
       setRegimeData(res);
-    } catch (e) {
-      // Fallback deterministic regime snapshot
-      setRegimeData({
-        methodology: 'Rule-Based Trend and Volatility Dispersion Filter',
-        parameters: { fast_ma: fastMA, slow_ma: slowMA, volatility_lookback: volLookback },
-        regime_summary: {
-          BULL_TREND: { count: 284, percentage: 56.8, annualized_return: 0.284, annualized_volatility: 0.142, sharpe_ratio: 2.0 },
-          BEAR_TREND: { count: 86, percentage: 17.2, annualized_return: -0.162, annualized_volatility: 0.264, sharpe_ratio: -0.61 },
-          SIDEWAYS_CONSOLIDATION: { count: 92, percentage: 18.4, annualized_return: 0.048, annualized_volatility: 0.128, sharpe_ratio: 0.375 },
-          HIGH_VOL_TURBULENCE: { count: 38, percentage: 7.6, annualized_return: -0.092, annualized_volatility: 0.342, sharpe_ratio: -0.269 },
-        },
-        time_series: Array.from({ length: 80 }, (_, i) => ({
-          timestamp: `2026-0${Math.floor(i / 10) + 1}-${(i % 28) + 1}`,
-          price: 180 + i * 0.6 + Math.sin(i / 3) * 8,
-          regime: i < 40 ? 'BULL_TREND' : i < 55 ? 'HIGH_VOL_TURBULENCE' : 'BULL_TREND',
-          volatility: 0.14 + (i > 40 && i < 55 ? 0.18 : 0),
-        })),
-        observations: 'Regimes reflect historical structural conditions without predictive forward certainty.',
-      });
+    } catch {
+      setRegimeData(null);
+      setError('The calculation failed. Check the inputs and try again.');
     } finally {
       setLoading(false);
     }
@@ -42,6 +28,10 @@ export const RegimePage: React.FC = () => {
   useEffect(() => {
     fetchRegimes();
   }, [symbol]);
+
+  const prices = regimeData?.time_series.map((t) => t.price) ?? [0];
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
 
   return (
     <div className="space-y-4 max-w-[1600px] mx-auto pb-8">
@@ -53,10 +43,12 @@ export const RegimePage: React.FC = () => {
             <h1 className="text-2xl font-bold text-[#17211B] tracking-tight">Market Regime Lab</h1>
           </div>
           <p className="text-xs text-[#64748B] mt-1">
-            Statistical regime classification (Bull Expansion, Bear Contraction, Sideways, Turbulence) and transition matrices.
+            Labels each past trading day as rising, falling, sideways or turbulent, using moving averages and volatility.
           </p>
         </div>
       </div>
+
+      {error && <p role="alert" className="px-3 py-2 text-xs rounded-md bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B]">{error}</p>}
 
       {/* Control Configuration Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white border border-[#E5E7EB] rounded-lg p-3.5 shadow-sm">
@@ -181,9 +173,6 @@ export const RegimePage: React.FC = () => {
                   points={regimeData.time_series
                     .map((p, i) => {
                       const x = (i / (regimeData.time_series.length - 1)) * 740 + 10;
-                      const prices = regimeData.time_series.map((t) => t.price);
-                      const minP = Math.min(...prices);
-                      const maxP = Math.max(...prices);
                       const y = 160 - ((p.price - minP) / (maxP - minP || 1)) * 140;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })

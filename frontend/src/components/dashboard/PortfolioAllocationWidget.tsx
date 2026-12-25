@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, ArrowRight } from 'lucide-react';
+import { portfolioAnalytics } from '../../lib/analytics';
 
 export interface PortfolioAllocationWidgetProps {
   onSelectInstrument?: (symbol: string) => void;
@@ -12,14 +13,14 @@ export const PortfolioAllocationWidget: React.FC<PortfolioAllocationWidgetProps>
   const navigate = useNavigate();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const holdings = [
-    { symbol: 'AAPL', name: 'Apple Inc.', value: 333815.87, pct: 28.4, color: '#14532D' },
-    { symbol: 'MSFT', name: 'Microsoft Corp.', value: 259765.17, pct: 22.1, color: '#166534' },
-    { symbol: 'NVDA', name: 'NVIDIA Corp.', value: 184539.05, pct: 15.7, color: '#15803D' },
-    { symbol: 'SPY', name: 'SPDR S&P 500 ETF', value: 144575.18, pct: 12.3, color: '#D97706' },
-    { symbol: 'QQQ', name: 'Invesco QQQ Trust', value: 138698.14, pct: 11.8, color: '#2563EB' },
-    { symbol: 'CASH', name: 'USD Yield Buffer', value: 114014.58, pct: 9.7, color: '#64748B' },
-  ];
+  const portfolio = useMemo(() => portfolioAnalytics(''), []);
+  const holdings = portfolio.allocation.map((a) => ({
+    symbol: !a.symbol || a.symbol === 'USD' ? 'CASH' : a.symbol,
+    name: portfolio.holdings.find((h) => h.symbol === a.symbol)?.name ?? 'US dollars',
+    value: a.value,
+    pct: a.weight,
+    color: a.color ?? '#64748B',
+  }));
 
   // SVG Donut calculation:
   // Circle radius 70, strokeWidth 24, center (100, 100)
@@ -33,7 +34,7 @@ export const PortfolioAllocationWidget: React.FC<PortfolioAllocationWidgetProps>
     if (symbol !== 'CASH' && onSelectInstrument) {
       onSelectInstrument(symbol);
     }
-    navigate('/portfolios');
+    navigate('/portfolio');
   };
 
   return (
@@ -42,10 +43,10 @@ export const PortfolioAllocationWidget: React.FC<PortfolioAllocationWidgetProps>
       <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
         <div className="flex items-center gap-2">
           <PieChart className="w-4 h-4 text-[#14532D]" />
-          <h3 className="text-sm font-bold text-[#17211B] tracking-tight">Portfolio Allocation (Alpha Tech)</h3>
+          <h3 className="text-sm font-bold text-[#17211B] tracking-tight">Portfolio Allocation</h3>
         </div>
         <button
-          onClick={() => navigate('/portfolios')}
+          onClick={() => navigate('/portfolio')}
           className="text-xs text-[#14532D] hover:text-[#166534] flex items-center gap-1 font-semibold group transition-colors"
         >
           Manage <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
@@ -87,10 +88,10 @@ export const PortfolioAllocationWidget: React.FC<PortfolioAllocationWidgetProps>
           {/* Donut Center Dynamic Info */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
             <span className="text-base font-bold font-mono-num text-[#17211B]">
-              {activeHolding ? `$${activeHolding.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '$1,175,408'}
+              {activeHolding ? `$${activeHolding.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : `$${portfolio.summary.current_portfolio_value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`}
             </span>
             <span className="text-[10px] text-[#64748B] uppercase tracking-wider font-semibold">
-              {activeHolding ? `${activeHolding.symbol} (${activeHolding.pct}%)` : 'Total Alpha Value'}
+              {activeHolding ? `${activeHolding.symbol} (${activeHolding.pct.toFixed(1)}%)` : 'Total value'}
             </span>
           </div>
         </div>

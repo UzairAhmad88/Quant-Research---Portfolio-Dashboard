@@ -1,0 +1,8 @@
+# The FastAPI backend runs locally or through Docker (see docs/DEVELOPMENT.md).
+# Production on Vercel uses the Node functions api/ai.mjs and api/market.mjs.
+backend
+requirements.txt
+api/index.py
+api/requirements.txt
+*.db
+docs

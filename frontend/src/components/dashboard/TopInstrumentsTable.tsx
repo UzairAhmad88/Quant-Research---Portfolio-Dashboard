@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, ChevronUp, ChevronDown, Play, LineChart } from 'lucide-react';
+import { quote, signedPct } from '../../lib/analytics';
 
 
 export interface TopInstrumentsTableProps {
@@ -15,7 +16,6 @@ interface InstrumentRow {
   day: number;
   month: number;
   ytd: number;
-  volume: string;
 }
 
 export const TopInstrumentsTable: React.FC<TopInstrumentsTableProps> = ({
@@ -27,15 +27,13 @@ export const TopInstrumentsTable: React.FC<TopInstrumentsTableProps> = ({
   const [sortField, setSortField] = useState<keyof InstrumentRow>('ytd');
   const [sortAsc, setSortAsc] = useState(false);
 
-  const rawInstruments: InstrumentRow[] = [
-    { symbol: 'AAPL', name: 'Apple Inc.', price: 228.90, day: 0.81, month: 5.24, ytd: 28.4, volume: '48.2M' },
-    { symbol: 'MSFT', name: 'Microsoft Corp.', price: 415.22, day: 0.63, month: 4.18, ytd: 24.1, volume: '22.1M' },
-    { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 452.31, day: 1.24, month: 8.11, ytd: 46.3, volume: '42.9M' },
-    { symbol: 'SPY', name: 'SPDR S&P 500 ETF', price: 588.42, day: 0.44, month: 3.12, ytd: 18.2, volume: '58.4M' },
-    { symbol: 'QQQ', name: 'Invesco QQQ Trust', price: 512.18, day: 0.84, month: 4.95, ytd: 22.8, volume: '49.6M' },
-    { symbol: 'GOOGL', name: 'Alphabet Inc.', price: 178.34, day: 1.12, month: 6.37, ytd: 32.8, volume: '28.4M' },
-    { symbol: 'AMZN', name: 'Amazon.com Inc.', price: 162.18, day: 0.48, month: 3.92, ytd: 18.6, volume: '31.7M' },
-  ];
+  const rawInstruments = useMemo<InstrumentRow[]>(
+    () => ['AAPL', 'MSFT', 'NVDA', 'SPY', 'QQQ', 'GOOGL', 'AMZN'].map((s) => {
+      const q = quote(s);
+      return { symbol: s, name: q.name, price: q.price, day: q.changePct, month: q.month, ytd: q.ytd };
+    }),
+    []
+  );
 
   const handleSort = (field: keyof InstrumentRow) => {
     if (sortField === field) {
@@ -158,13 +156,13 @@ export const TopInstrumentsTable: React.FC<TopInstrumentsTableProps> = ({
                   <td className="py-2.5 px-2 text-[#64748B] font-sans truncate max-w-[110px]">{item.name}</td>
                   <td className="py-2.5 px-2 text-right text-[#17211B] font-medium">${item.price.toFixed(2)}</td>
                   <td className={`py-2.5 px-2 text-right font-medium ${item.day >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
-                    +{item.day.toFixed(2)}%
+                    {signedPct(item.day)}
                   </td>
                   <td className={`py-2.5 px-2 text-right font-medium ${item.month >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
-                    +{item.month.toFixed(2)}%
+                    {signedPct(item.month)}
                   </td>
                   <td className={`py-2.5 px-2 text-right font-medium ${item.ytd >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
-                    +{item.ytd.toFixed(1)}%
+                    {signedPct(item.ytd, 1)}
                   </td>
                   <td className="py-2.5 px-2 text-right">
                     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>

@@ -1,60 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { FlaskConical, Play } from 'lucide-react';
 import { workstationService, MonteCarloResult } from '../services/workstationService';
+import { signedPct } from '../lib/analytics';
 
 export const MonteCarloPage: React.FC = () => {
   const [symbol, setSymbol] = useState('AAPL');
   const [simCount, setSimCount] = useState(1000);
   const [initialCapital, setInitialCapital] = useState(100000);
   const [mcData, setMcData] = useState<MonteCarloResult | null>(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const runSimulation = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await workstationService.runMonteCarlo(symbol, simCount, initialCapital);
       setMcData(res);
-    } catch (e) {
-      // Fallback deterministic simulation result
-      setMcData({
-        simulation_count: simCount,
-        horizon_periods: 60,
-        initial_capital: initialCapital,
-        random_seed: 42,
-        terminal_value: {
-          mean: 114250.0,
-          median: 113080.0,
-          p5_worst_case: 88400.0,
-          p95_best_case: 148600.0,
-        },
-        max_drawdown: {
-          median: -0.164,
-          p5_severe_drawdown: -0.282,
-          p95_mild_drawdown: -0.084,
-        },
-        confidence_curves: Array.from({ length: 25 }, (_, i) => {
-          const step = i * 2;
-          const factor = i / 24;
-          return {
-            step,
-            p5: initialCapital * (1 - 0.12 * factor),
-            p25: initialCapital * (1 + 0.04 * factor),
-            median_p50: initialCapital * (1 + 0.13 * factor),
-            p75: initialCapital * (1 + 0.28 * factor),
-            p95: initialCapital * (1 + 0.48 * factor),
-          };
-        }),
-        terminal_return_distribution: [
-          { bin_start: -20, bin_end: -10, bin_label: '-20% to -10%', count: 42, percentage: 4.2 },
-          { bin_start: -10, bin_end: 0, bin_label: '-10% to 0%', count: 120, percentage: 12.0 },
-          { bin_start: 0, bin_end: 10, bin_label: '0% to 10%', count: 280, percentage: 28.0 },
-          { bin_start: 10, bin_end: 20, bin_label: '10% to 20%', count: 310, percentage: 31.0 },
-          { bin_start: 20, bin_end: 30, bin_label: '20% to 30%', count: 160, percentage: 16.0 },
-          { bin_start: 30, bin_end: 40, bin_label: '30% to 40%', count: 68, percentage: 6.8 },
-          { bin_start: 40, bin_end: 50, bin_label: '40% to 50%', count: 20, percentage: 2.0 },
-        ],
-        methodology: 'IID Bootstrap Return Resampling (5,000 Iterations)',
-      });
+    } catch {
+      setMcData(null);
+      setError('The calculation failed. Check the inputs and try again.');
     } finally {
       setLoading(false);
     }
@@ -63,6 +28,11 @@ export const MonteCarloPage: React.FC = () => {
   useEffect(() => {
     runSimulation();
   }, [symbol]);
+
+  const curves = mcData?.confidence_curves ?? [];
+  const low = Math.min(...curves.map((c) => c.p5));
+  const high = Math.max(...curves.map((c) => c.p95));
+  const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
   return (
     <div className="space-y-4 max-w-[1600px] mx-auto pb-8">
@@ -74,10 +44,12 @@ export const MonteCarloPage: React.FC = () => {
             <h1 className="text-2xl font-bold text-[#17211B] tracking-tight">Monte Carlo Stress-Testing Lab</h1>
           </div>
           <p className="text-xs text-[#64748B] mt-1">
-            Simulate 1,000–5,000 synthetic return trajectories via IID bootstrapping and trade reshuffling.
+            Draws random days from the last three years of real returns to show a range of one-year outcomes.
           </p>
         </div>
       </div>
+
+      {error && <p role="alert" className="px-3 py-2 text-xs rounded-md bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B]">{error}</p>}
 
       {/* Control Configuration Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white border border-[#E5E7EB] rounded-lg p-3.5 shadow-sm">
@@ -102,9 +74,9 @@ export const MonteCarloPage: React.FC = () => {
             className="w-full px-3 py-1.5 bg-[#F8FAF9] border border-[#CBD5E1] focus:border-[#14532D] focus:ring-1 focus:ring-[#14532D]/20 text-xs text-[#17211B] rounded-md outline-none font-mono-num"
           >
             <option value={500}>500 Paths</option>
-            <option value={1000}>1,000 Paths (Standard)</option>
-            <option value={2500}>2,500 Paths (Institutional)</option>
-            <option value={5000}>5,000 Paths (Stress-Test)</option>
+            <option value={1000}>1,000 Paths</option>
+            <option value={2500}>2,500 Paths</option>
+            <option value={5000}>5,000 Paths</option>
           </select>
         </div>
 
@@ -139,7 +111,7 @@ export const MonteCarloPage: React.FC = () => {
               ${mcData.terminal_value.median.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </div>
             <div className="text-xs font-mono-num text-[#15803D] mt-0.5">
-              +{( (mcData.terminal_value.median - initialCapital) / initialCapital * 100 ).toFixed(1)}% Return
+              {signedPct((mcData.terminal_value.median / mcData.initial_capital - 1) * 100, 1)} Return
             </div>
           </div>
 
@@ -149,7 +121,7 @@ export const MonteCarloPage: React.FC = () => {
               ${mcData.terminal_value.p5_worst_case.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </div>
             <div className="text-xs font-mono-num text-[#DC2626] mt-0.5">
-              {( (mcData.terminal_value.p5_worst_case - initialCapital) / initialCapital * 100 ).toFixed(1)}% Downside
+              {signedPct((mcData.terminal_value.p5_worst_case / mcData.initial_capital - 1) * 100, 1)} Return
             </div>
           </div>
 
@@ -159,7 +131,7 @@ export const MonteCarloPage: React.FC = () => {
               ${mcData.terminal_value.p95_best_case.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </div>
             <div className="text-xs font-mono-num text-[#15803D] mt-0.5">
-              +{( (mcData.terminal_value.p95_best_case - initialCapital) / initialCapital * 100 ).toFixed(1)}% Upside
+              {signedPct((mcData.terminal_value.p95_best_case / mcData.initial_capital - 1) * 100, 1)} Return
             </div>
           </div>
 
@@ -178,8 +150,16 @@ export const MonteCarloPage: React.FC = () => {
       {/* Confidence Interval Curves Chart */}
       <div className="bg-white border border-[#E5E7EB] rounded-lg p-4 shadow-sm">
         <h3 className="text-sm font-bold text-[#17211B] tracking-tight pb-3 border-b border-[#E5E7EB]">
-          Simulated Equity Confidence Interval Trajectories (p5 – p25 – p50 – p75 – p95)
+          Simulated Equity Confidence Interval Trajectories (5th, 50th and 95th percentile)
         </h3>
+        {curves.length > 0 && (
+          <div className="flex flex-wrap gap-4 pt-3 text-xs text-[#64748B]">
+            <span><i className="inline-block w-3 h-0.5 bg-[#16A34A] mr-1 align-middle" />Best 5%: {usd(mcData!.terminal_value.p95_best_case)}</span>
+            <span><i className="inline-block w-3 h-0.5 bg-[#14532D] mr-1 align-middle" />Median: {usd(mcData!.terminal_value.median)}</span>
+            <span><i className="inline-block w-3 h-0.5 bg-[#DC2626] mr-1 align-middle" />Worst 5%: {usd(mcData!.terminal_value.p5_worst_case)}</span>
+            <span>Vertical range {usd(low)} to {usd(high)}, over {mcData!.horizon_periods} trading days</span>
+          </div>
+        )}
         <div className="h-72 relative pt-4 overflow-hidden">
           <svg viewBox="0 0 760 220" className="w-full h-full select-none" preserveAspectRatio="none">
             {mcData?.confidence_curves && (
@@ -192,7 +172,7 @@ export const MonteCarloPage: React.FC = () => {
                   points={mcData.confidence_curves
                     .map((p, i) => {
                       const x = (i / (mcData.confidence_curves.length - 1)) * 720 + 20;
-                      const y = 200 - ((p.p95 - 70000) / (160000 - 70000)) * 180;
+                      const y = 200 - ((p.p95 - low) / (high - low || 1)) * 180;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(' ')}
@@ -205,7 +185,7 @@ export const MonteCarloPage: React.FC = () => {
                   points={mcData.confidence_curves
                     .map((p, i) => {
                       const x = (i / (mcData.confidence_curves.length - 1)) * 720 + 20;
-                      const y = 200 - ((p.median_p50 - 70000) / (160000 - 70000)) * 180;
+                      const y = 200 - ((p.median_p50 - low) / (high - low || 1)) * 180;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(' ')}
@@ -219,7 +199,7 @@ export const MonteCarloPage: React.FC = () => {
                   points={mcData.confidence_curves
                     .map((p, i) => {
                       const x = (i / (mcData.confidence_curves.length - 1)) * 720 + 20;
-                      const y = 200 - ((p.p5 - 70000) / (160000 - 70000)) * 180;
+                      const y = 200 - ((p.p5 - low) / (high - low || 1)) * 180;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(' ')}

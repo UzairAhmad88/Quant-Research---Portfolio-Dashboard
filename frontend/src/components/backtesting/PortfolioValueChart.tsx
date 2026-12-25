@@ -41,6 +41,7 @@ export const PortfolioValueChart: React.FC<PortfolioValueChartProps> = ({
         borderColor: '#E2E8F0',
       },
       timeScale: {
+        minBarSpacing: 0.1,
         borderColor: '#E2E8F0',
         timeVisible: true,
       },

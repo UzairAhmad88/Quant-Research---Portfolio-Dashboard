@@ -4,27 +4,27 @@ import { Tabs } from '../components/ui/Tabs';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
-import { Server, Database, ShieldCheck, Sliders } from 'lucide-react';
+import { DEFAULT_SYMBOLS, dataSourceOf } from '../lib/realLifeEngine';
+import { Server, Sparkles, ShieldCheck, Sliders } from 'lucide-react';
 
 
 const settingsTabs = [
   { id: 'application', label: 'Application' },
   { id: 'providers', label: 'Data Providers' },
   { id: 'appearance', label: 'Appearance' },
-  { id: 'notifications', label: 'Notifications' },
   { id: 'security', label: 'Security' },
   { id: 'system', label: 'System' },
 ];
 
 export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('application');
+  const live = DEFAULT_SYMBOLS.some((s) => dataSourceOf(s) === 'live');
 
   return (
     <PageContainer
       eyebrow="System Administration"
       title="System Settings & Configuration"
-      description="Configure workstation preferences, market data provider parameters, system notifications, and database connection strings."
-      action={<Badge variant="info">Step 02 Workstation Config</Badge>}
+      description="How this app gets its data, runs its calculations and uses AI."
     >
       {/* Category Selection Tabs (12 columns) */}
       <div className="col-span-12">
@@ -43,7 +43,7 @@ export const SettingsPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Version</label>
-                  <Input value="v0.2.0 (Forest Green Institutional Theme)" disabled />
+                  <Input value="v1.1.0" disabled />
                 </div>
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Default Asset Class View</label>
@@ -73,12 +73,12 @@ export const SettingsPage: React.FC = () => {
       {/* Tab 2: Data Providers */}
       {activeTab === 'providers' && (
         <div className="col-span-12 space-y-6">
-          <Card title="Active Market Data Provider" subtitle="Registered providers and capability contracts from ProviderRegistry.">
+          <Card title="Active Market Data Provider" subtitle="Where the prices come from.">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Primary Provider</label>
-                  <Input value="Yahoo Finance Adapter (yahoo_finance)" disabled icon={<Sliders className="w-3.5 h-3.5" />} />
+                  <Input value="Yahoo Finance" disabled icon={<Sliders className="w-3.5 h-3.5" />} />
                 </div>
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Supported Capabilities</label>
@@ -95,15 +95,15 @@ export const SettingsPage: React.FC = () => {
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Provider Architecture</label>
                   <div className="p-2.5 rounded bg-[#F8FAF9] border border-[#E5E7EB] text-xs text-[#64748B] space-y-1">
-                    <div className="text-[#17211B] font-semibold">Database-First Cache Strategy</div>
-                    <div>Queries local PostgreSQL observations before issuing external network requests.</div>
+                    <div className="text-[#17211B] font-semibold">Server function with a short cache</div>
+                    <div>The browser asks /api/market, which fetches daily prices and caches them for ten minutes.</div>
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs font-mono-num text-[#64748B] mb-1">Connection State</label>
                   <div className="p-2 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex items-center justify-between">
-                    <span>Operational (yfinance Provider Adapter)</span>
-                    <Badge variant="success">ONLINE</Badge>
+                    <span>{live ? 'Real prices loaded' : 'Using simulated sample data'}</span>
+                    <Badge variant={live ? 'success' : 'warning'}>{live ? 'OK' : 'SAMPLE'}</Badge>
                   </div>
                 </div>
               </div>
@@ -167,30 +167,6 @@ export const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 4: Notifications */}
-      {activeTab === 'notifications' && (
-        <div className="col-span-12">
-          <Card title="Notification Preferences" subtitle="Configure workstation alert channels.">
-            <div className="space-y-3 text-xs text-[#64748B]">
-              <div className="flex items-center justify-between p-3 rounded bg-[#F8FAF9] border border-[#E5E7EB]">
-                <div>
-                  <div className="font-semibold text-[#17211B]">System & Health Notifications</div>
-                  <div className="text-[11px] text-[#64748B]">API connection changes and health alerts</div>
-                </div>
-                <Badge variant="success">Enabled</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded bg-[#F8FAF9] border border-[#E5E7EB]">
-                <div>
-                  <div className="font-semibold text-[#17211B]">Market Data Ingestion Alerts</div>
-                  <div className="text-[11px] text-[#64748B]">Data provider updates and download progress</div>
-                </div>
-                <Badge variant="success">Enabled</Badge>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
-
       {/* Tab 5: Security */}
       {activeTab === 'security' && (
         <div className="col-span-12">
@@ -198,8 +174,8 @@ export const SettingsPage: React.FC = () => {
             <div className="flex items-center gap-3 p-4 rounded bg-[#F8FAF9] border border-[#E5E7EB] text-xs text-[#64748B]">
               <ShieldCheck className="w-5 h-5 text-[#14532D]" />
               <div>
-                <strong className="text-[#17211B] font-semibold">Local Quantitative Workflow Mode</strong>
-                <p className="mt-0.5">Authentication is architecture-ready but bypassed for local quant research productivity.</p>
+                <strong className="text-[#17211B] font-semibold">No accounts, no stored personal data</strong>
+                <p className="mt-0.5">Portfolios are saved only in this browser. The AI key stays on the server and is never sent to the browser.</p>
               </div>
             </div>
           </Card>
@@ -209,15 +185,15 @@ export const SettingsPage: React.FC = () => {
       {/* Tab 6: System */}
       {activeTab === 'system' && (
         <div className="col-span-12">
-          <Card title="Database & Container Status">
+          <Card title="Services">
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-mono-num text-[#64748B] mb-1">PostgreSQL URI</label>
-                <Input value="postgresql+psycopg://postgres:password@localhost:5432/quant_dashboard" disabled icon={<Database className="w-3.5 h-3.5" />} />
+                <label className="block text-xs font-mono-num text-[#64748B] mb-1">AI service</label>
+                <Input value="/api/ai (Google Gemini)" disabled icon={<Sparkles className="w-3.5 h-3.5" />} />
               </div>
               <div>
-                <label className="block text-xs font-mono-num text-[#64748B] mb-1">FastAPI Backend Endpoint</label>
-                <Input value="http://localhost:8000/api/v1" disabled icon={<Server className="w-3.5 h-3.5" />} />
+                <label className="block text-xs font-mono-num text-[#64748B] mb-1">Market data service</label>
+                <Input value="/api/market (Yahoo Finance)" disabled icon={<Server className="w-3.5 h-3.5" />} />
               </div>
             </div>
           </Card>

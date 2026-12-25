@@ -30,6 +30,9 @@ const BacktestingPage = React.lazy(() =>
 const LiveMarketPage = React.lazy(() =>
   import('./pages/LiveMarketPage').then((m) => ({ default: m.LiveMarketPage }))
 );
+const AiAnalystPage = React.lazy(() =>
+  import('./pages/AiAnalystPage').then((m) => ({ default: m.AiAnalystPage }))
+);
 const FeaturesPage = React.lazy(() =>
   import('./pages/FeaturesPage').then((m) => ({ default: m.FeaturesPage }))
 );
@@ -97,6 +100,14 @@ export const App: React.FC = () => {
                 element={
                   <ModuleErrorBoundary moduleName="Unified Dashboard">
                     <OverviewPage />
+                  </ModuleErrorBoundary>
+                }
+              />
+              <Route
+                path="ai-analyst"
+                element={
+                  <ModuleErrorBoundary moduleName="AI Analyst">
+                    <AiAnalystPage />
                   </ModuleErrorBoundary>
                 }
               />

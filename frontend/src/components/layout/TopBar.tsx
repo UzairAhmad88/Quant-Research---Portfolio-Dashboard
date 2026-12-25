@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAppStore } from '../../store/appStore';
-import { Search, Bell, Moon, Menu, HelpCircle } from 'lucide-react';
-import { fetchHealth } from '../../lib/apiClient';
+import { Search, Bell, Menu, HelpCircle } from 'lucide-react';
+import { DEFAULT_SYMBOLS, dataSourceOf } from '../../lib/realLifeEngine';
 import { QuantHelpModal } from '../common/QuantHelpModal';
 
 export const TopBar: React.FC = () => {
@@ -10,18 +10,12 @@ export const TopBar: React.FC = () => {
     toggleMobileDrawer,
     toggleCommandPalette,
     toggleNotificationCenter,
+    notifications,
   } = useAppStore();
 
-  const [, setBackendStatus] = useState<'ONLINE' | 'STANDBY'>('STANDBY');
+  const unread = notifications.filter((n) => !n.isRead).length;
+  const isLive = DEFAULT_SYMBOLS.some((s) => dataSourceOf(s) === 'live');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
-
-  useEffect(() => {
-    fetchHealth().then((res) => {
-      if (res.status === 'ok') {
-        setBackendStatus('ONLINE');
-      }
-    });
-  }, []);
 
   // Global key listener for '?' to open help modal
   useEffect(() => {
@@ -58,13 +52,13 @@ export const TopBar: React.FC = () => {
           {/* Search Trigger (Command Palette Ctrl + K) */}
           <button
             onClick={toggleCommandPalette}
-            className="flex items-center justify-between w-64 sm:w-80 md:w-96 px-3 py-1.5 rounded-lg bg-[#F8FAF9] border border-[#E5E7EB] text-xs text-[#64748B] hover:border-[#14532D]/60 hover:text-[#17211B] hover:bg-white transition-all shadow-xs"
+            className="flex items-center justify-between w-36 min-[420px]:w-48 sm:w-80 md:w-96 px-3 py-1.5 rounded-lg bg-[#F8FAF9] border border-[#E5E7EB] text-xs text-[#64748B] hover:border-[#14532D]/60 hover:text-[#17211B] hover:bg-white transition-all shadow-xs"
           >
-            <div className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-[#64748B]" />
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 flex-shrink-0 text-[#64748B]" />
               <span className="truncate">Search instruments (e.g. AAPL, MSFT, SPY) ...</span>
             </div>
-            <kbd className="px-1.5 py-0.5 rounded bg-white border border-[#CBD5E1] text-[10px] font-mono-num text-[#64748B] ml-2 flex-shrink-0">
+            <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-white border border-[#CBD5E1] text-[10px] font-mono-num text-[#64748B] ml-2 flex-shrink-0">
               Ctrl + K
             </kbd>
           </button>
@@ -72,12 +66,12 @@ export const TopBar: React.FC = () => {
 
         {/* Right Status Bar & Controls */}
         <div className="flex items-center gap-4 sm:gap-5">
-          {/* Live Market Data Status */}
+          {/* Market data source */}
           <div className="hidden sm:flex items-center gap-2 text-xs px-2.5 py-1 rounded-full bg-[#F0FDF4] border border-[#DCFCE7]">
-            <span className="w-2 h-2 rounded-full bg-[#16A34A] shadow-[0_0_6px_rgba(22,163,74,0.5)] animate-pulse" />
+            <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-[#16A34A]' : 'bg-[#D97706]'}`} />
             <div className="flex items-center gap-1.5 leading-tight">
               <span className="font-semibold text-[#14532D] text-[11px]">Market Data</span>
-              <span className="text-[10px] text-[#64748B] font-mono">• Live</span>
+              <span className="text-[10px] text-[#64748B] font-mono">• {isLive ? 'Yahoo Finance, daily' : 'Simulated'}</span>
             </div>
           </div>
 
@@ -88,25 +82,20 @@ export const TopBar: React.FC = () => {
             title="Notifications"
           >
             <Bell className="w-4 h-4" />
-            <span className="absolute top-0.5 right-0.5 flex items-center justify-center w-3.5 h-3.5 bg-[#DC2626] text-white rounded-full text-[8px] font-bold font-mono">
-              3
+            {unread > 0 && (
+              <span className="absolute top-0.5 right-0.5 flex items-center justify-center w-3.5 h-3.5 bg-[#DC2626] text-white rounded-full text-[8px] font-bold font-mono">
+              {unread}
             </span>
+            )}
           </button>
 
-          {/* Theme Mode Toggle & Help */}
+          {/* Help */}
           <button
             onClick={() => setIsHelpOpen(true)}
             className="p-1.5 rounded-full text-[#64748B] hover:text-[#14532D] hover:bg-[#F0FDF4] transition-colors"
             title="Guide & Math (?)"
           >
             <HelpCircle className="w-4 h-4 text-[#14532D]" />
-          </button>
-
-          <button
-            className="p-1.5 rounded-full text-[#64748B] hover:text-[#14532D] hover:bg-[#F0FDF4] transition-colors"
-            title="Theme Mode"
-          >
-            <Moon className="w-4 h-4" />
           </button>
 
           {/* User Profile / Researcher Avatar */}

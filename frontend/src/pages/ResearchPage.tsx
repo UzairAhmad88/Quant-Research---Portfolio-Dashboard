@@ -1,64 +1,36 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Fingerprint, ShieldCheck, Database } from 'lucide-react';
 import { workstationService, ResearchExperiment, DataLineage } from '../services/workstationService';
+import { backtestReport, signedPct } from '../lib/analytics';
 
 export const ResearchPage: React.FC = () => {
   const [experiments, setExperiments] = useState<ResearchExperiment[]>([]);
   const [activeLineage, setActiveLineage] = useState<DataLineage | null>(null);
   const [isLineageOpen, setIsLineageOpen] = useState(false);
 
-  const sampleExperiments: ResearchExperiment[] = [
-    {
-      id: 'EXP-0042',
-      name: 'Momentum Regime Dependence',
-      hypothesis: 'Does moving average crossover performance degrade significantly during high-volatility regimes?',
-      dataset_identifier: 'AAPL-DAILY-2024-2026',
-      strategy_name: 'SMA Crossover (20/50)',
-      parameters: { fast: 20, slow: 50, commission: 0.001 },
-      metrics: { total_return_pct: 13.08, sharpe: 0.4388, max_dd_pct: -18.45 },
-      fingerprint: '8f3a71c93b4e2d1f',
-      status: 'COMPLETED',
-      notes: 'Strategy showed robust alpha during bull expansion but suffered whipsaws during regime turbulence.',
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'EXP-0043',
-      name: 'Dual Moving Average Benchmark',
-      hypothesis: 'Evaluate SPY 50/200 Golden Cross trend following efficiency against buy-and-hold.',
-      dataset_identifier: 'SPY-DAILY-2024-2026',
-      strategy_name: 'SMA Trend Following (50/200)',
-      parameters: { fast: 50, slow: 200, commission: 0.0005 },
-      metrics: { total_return_pct: 24.18, sharpe: 0.9421, max_dd_pct: -11.20 },
-      fingerprint: 'c94e82b71a3d90f4',
-      status: 'COMPLETED',
-      notes: 'Significant reduction in tail drawdown (-11.2% vs -18.5% benchmark).',
-      created_at: new Date().toISOString(),
-    },
-  ];
+  // Worked examples: the questions are fixed, the results are calculated from current prices.
+  const examples = () =>
+    [
+      { id: 'EXP-1', bt: 'bt-1', name: 'AAPL crossover', hypothesis: 'Does a 20/50 day moving average rule on AAPL give a better risk-adjusted return than cash?' },
+      { id: 'EXP-2', bt: 'bt-2', name: 'SPY trend filter', hypothesis: 'Does a 50/200 day rule on SPY reduce the largest fall in value?' },
+    ].map(({ id, bt, name, hypothesis }): ResearchExperiment => {
+      const r = backtestReport(bt);
+      const s = r.executive_summary;
+      return {
+        id, name, hypothesis, dataset_identifier: `${s.symbol} daily, ${s.start_date} to ${s.end_date}`, strategy_name: s.strategy_name,
+        parameters: { fast: r.strategy.fast_window, slow: r.strategy.slow_window, commission: r.cost_assumptions.commission_rate },
+        metrics: { total_return_pct: s.total_return * 100, sharpe: s.sharpe_ratio ?? 0, max_dd_pct: (s.max_drawdown ?? 0) * 100 },
+        fingerprint: r.configuration_hash, status: 'COMPLETED', notes: '', created_at: r.generated_at,
+      };
+    });
 
   const inspectLineage = async (symbol: string) => {
-    try {
-      const res = await workstationService.getDataLineage(symbol);
-      setActiveLineage(res);
-    } catch {
-      setActiveLineage({
-        instrument: { symbol, name: `${symbol} Inc.`, exchange: 'NASDAQ', asset_type: 'EQUITY', currency: 'USD' },
-        lineage: {
-          provider: 'Yahoo Finance Engine (yfinance v0.2+)',
-          retrieval_protocol: 'REST / OHLCV Ingestion Pipeline',
-          observation_count: 500,
-          date_range: { start: '2024-01-01', end: '2026-09-28' },
-          data_quality: 'GOOD',
-          adjustments: 'Stock Splits and Cash Dividends Proportionately Adjusted',
-          last_verified_utc: new Date().toISOString(),
-        },
-      });
-    }
+    setActiveLineage(await workstationService.getDataLineage(symbol));
     setIsLineageOpen(true);
   };
 
   useEffect(() => {
-    setExperiments(sampleExperiments);
+    workstationService.getExperiments().then((saved) => setExperiments([...saved, ...examples()]));
   }, []);
 
   return (
@@ -110,8 +82,8 @@ export const ResearchPage: React.FC = () => {
                   <td className="py-3 px-2 text-[#17211B] font-sans max-w-xs">{exp.hypothesis}</td>
                   <td className="py-3 px-2 text-[#64748B]">{exp.dataset_identifier}</td>
                   <td className="py-3 px-2 text-[#17211B] font-sans font-medium">{exp.strategy_name}</td>
-                  <td className="py-3 px-2 text-right font-bold text-[#15803D]">+{exp.metrics.total_return_pct}%</td>
-                  <td className="py-3 px-2 text-right font-bold text-[#17211B]">{exp.metrics.sharpe}</td>
+                  <td className="py-3 px-2 text-right font-bold text-[#17211B]">{signedPct(exp.metrics.total_return_pct ?? 0)}</td>
+                  <td className="py-3 px-2 text-right font-bold text-[#17211B]">{(exp.metrics.sharpe ?? 0).toFixed(2)}</td>
                   <td className="py-3 px-2 text-right">
                     <span className="px-2 py-0.5 bg-[#F8FAF9] border border-[#CBD5E1] rounded text-[10px] text-[#64748B]">
                       {exp.fingerprint}
@@ -119,7 +91,7 @@ export const ResearchPage: React.FC = () => {
                   </td>
                   <td className="py-3 px-2 text-right">
                     <button
-                      onClick={() => inspectLineage('AAPL')}
+                      onClick={() => inspectLineage(exp.dataset_identifier.split(/[ -]/)[0])}
                       className="p-1 hover:bg-[#F0FDF4] text-[#14532D] rounded"
                       title="View Data Lineage"
                     >
@@ -164,7 +136,7 @@ export const ResearchPage: React.FC = () => {
               </div>
               <div className="p-3 bg-[#F8FAF9] rounded-md border border-[#E5E7EB] space-y-1">
                 <div className="text-[10px] text-[#64748B]">Quality Verification</div>
-                <div className="font-semibold text-[#15803D]">STATUS: {activeLineage.lineage.data_quality} (Zero Outliers / Valid Bounds)</div>
+                <div className="font-semibold text-[#15803D]">{activeLineage.lineage.data_quality}</div>
               </div>
             </div>
           </div>

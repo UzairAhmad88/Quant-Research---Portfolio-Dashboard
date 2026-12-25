@@ -171,7 +171,7 @@ export const BacktestConfigPanel: React.FC<BacktestConfigPanelProps> = ({
           <input
             type="number"
             min="1"
-            step="1000"
+            step="any"
             value={initialCapital}
             onChange={(e) => setInitialCapital(parseFloat(e.target.value) || 0)}
             className="w-full bg-surface border border-border text-text-primary text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-brand-primary font-mono"
@@ -208,7 +208,7 @@ export const BacktestConfigPanel: React.FC<BacktestConfigPanelProps> = ({
           <input
             type="number"
             min="0"
-            step="0.0001"
+            step="any"
             value={commission}
             onChange={(e) => setCommission(parseFloat(e.target.value) || 0)}
             placeholder="0.0000"
@@ -223,7 +223,7 @@ export const BacktestConfigPanel: React.FC<BacktestConfigPanelProps> = ({
           <input
             type="number"
             min="0"
-            step="0.0001"
+            step="any"
             value={slippage}
             onChange={(e) => setSlippage(parseFloat(e.target.value) || 0)}
             placeholder="0.0000"
@@ -247,6 +247,7 @@ export const BacktestConfigPanel: React.FC<BacktestConfigPanelProps> = ({
         {/* Submit Button */}
         <div className="flex items-end">
           <Button
+            variant="primary"
             type="submit"
             disabled={isLoading || !selectedInstrumentId || !strategyConfigurationId}
             className="w-full bg-brand-primary hover:bg-brand-secondary text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"

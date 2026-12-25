@@ -8,10 +8,11 @@ import { PortfolioAllocationWidget } from '../components/dashboard/PortfolioAllo
 import { PerformanceBenchmarkWidget } from '../components/dashboard/PerformanceBenchmarkWidget';
 import { TopInstrumentsTable } from '../components/dashboard/TopInstrumentsTable';
 import { RecentBacktestsTable } from '../components/dashboard/RecentBacktestsTable';
-import { useDashboardOverview } from '../hooks/useDashboard';
+import { DEFAULT_SYMBOLS, refreshBars } from '../lib/realLifeEngine';
 
 export const OverviewPage: React.FC = () => {
-  const { refetch, isFetching } = useDashboardOverview();
+  const [version, setVersion] = useState(0);
+  const [isFetching, setIsFetching] = useState(false);
   const [activeSymbol, setActiveSymbol] = useState<string>('AAPL');
 
   const handleSelectSymbol = (symbol: string) => {
@@ -19,8 +20,15 @@ export const OverviewPage: React.FC = () => {
   };
 
 
+  const refetch = async () => {
+    setIsFetching(true);
+    await refreshBars(...DEFAULT_SYMBOLS);
+    setIsFetching(false);
+    setVersion((v) => v + 1); // remount the widgets so they recalculate
+  };
+
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto pb-6">
+    <div key={version} className="space-y-4 max-w-[1600px] mx-auto pb-6">
       {/* 1. Institutional Header with Title, Live UTC clock, Range Selector, and Quick Actions */}
       <DashboardHeaderInstitutional
         onRefresh={() => refetch()}

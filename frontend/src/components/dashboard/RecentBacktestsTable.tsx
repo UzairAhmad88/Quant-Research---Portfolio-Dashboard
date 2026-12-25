@@ -1,69 +1,29 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { backtestPerformance, signedPct, storedBacktests } from '../../lib/analytics';
 
 
 export const RecentBacktestsTable: React.FC = () => {
   const navigate = useNavigate();
   const [filterStrategy, setFilterStrategy] = useState<string>('ALL');
 
-  const backtests = [
-    {
-      id: 'bt-1',
-      strategy: 'SMA Crossover (20/50)',
-      instrument: 'AAPL',
-      period: '2024–2026',
-      totalReturn: '+13.08%',
-      sharpe: '0.4388',
-      trades: 7,
-      maxDD: '-18.45%',
-      status: 'Completed',
-    },
-    {
-      id: 'bt-2',
-      strategy: 'SMA Trend Following (50/200)',
-      instrument: 'SPY',
-      period: '2024–2026',
-      totalReturn: '+24.18%',
-      sharpe: '0.9421',
-      trades: 4,
-      maxDD: '-11.20%',
-      status: 'Completed',
-    },
-    {
-      id: 'bt-3',
-      strategy: 'Momentum Breakout',
-      instrument: 'NVDA',
-      period: '2024–2026',
-      totalReturn: '+68.24%',
-      sharpe: '1.4820',
-      trades: 12,
-      maxDD: '-22.10%',
-      status: 'Completed',
-    },
-    {
-      id: 'bt-4',
-      strategy: 'Mean Reversion Bands',
-      instrument: 'QQQ',
-      period: '2024–2026',
-      totalReturn: '+18.72%',
-      sharpe: '0.7812',
-      trades: 9,
-      maxDD: '-14.30%',
-      status: 'Completed',
-    },
-    {
-      id: 'bt-5',
-      strategy: 'Dual Moving Average',
-      instrument: 'MSFT',
-      period: '2024–2026',
-      totalReturn: '+16.45%',
-      sharpe: '0.6240',
-      trades: 6,
-      maxDD: '-15.80%',
-      status: 'Completed',
-    },
-  ];
+  const backtests = useMemo(
+    () =>
+      storedBacktests().slice(0, 6).map((b) => {
+        const perf = backtestPerformance(b.id);
+        return {
+          id: b.id,
+          strategy: b.name ?? '',
+          instrument: b.symbol ?? '',
+          period: `${(b.start_date ?? '').slice(0, 7)} to ${(b.end_date ?? '').slice(0, 7)}`,
+          totalReturn: perf.returns.total_return * 100,
+          sharpe: (perf.risk.sharpe_ratio ?? 0).toFixed(2),
+          maxDD: `${((perf.drawdown.max_drawdown ?? 0) * 100).toFixed(1)}%`,
+        };
+      }),
+    []
+  );
 
   const filteredBacktests = useMemo(() => {
     if (filterStrategy === 'ALL') return backtests;
@@ -83,7 +43,7 @@ export const RecentBacktestsTable: React.FC = () => {
         <div className="flex items-center gap-2">
           {/* Strategy filter selector */}
           <div className="flex items-center bg-[#F8FAF9] border border-[#CBD5E1] rounded-md p-0.5 text-[11px]">
-            {['ALL', 'SMA', 'Momentum', 'Reversion'].map((cat) => (
+            {['ALL', 'SMA', 'EMA'].map((cat) => (
               <button
                 key={cat}
                 onClick={() => setFilterStrategy(cat)}
@@ -134,7 +94,7 @@ export const RecentBacktestsTable: React.FC = () => {
                 </td>
                 <td className="py-2.5 px-2 font-bold text-[#17211B]">{item.instrument}</td>
                 <td className="py-2.5 px-2 text-center text-[#64748B]">{item.period}</td>
-                <td className="py-2.5 px-2 text-right text-[#15803D] font-bold">{item.totalReturn}</td>
+                <td className={`py-2.5 px-2 text-right font-bold ${item.totalReturn >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>{signedPct(item.totalReturn)}</td>
                 <td className="py-2.5 px-2 text-right text-[#17211B] font-medium">{item.sharpe}</td>
                 <td className="py-2.5 px-2 text-right text-[#DC2626] font-medium">{item.maxDD}</td>
                 <td className="py-2.5 px-2 text-right">

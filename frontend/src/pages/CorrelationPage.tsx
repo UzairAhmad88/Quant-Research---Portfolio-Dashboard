@@ -511,7 +511,7 @@ export const CorrelationPage: React.FC = () => {
               <thead className="bg-surface text-2xs uppercase tracking-wider text-text-muted border-b border-border">
                 <tr>
                   <th className="px-4 py-3">Pair</th>
-                  <th className="px-4 py-3 text-right">Pearson Correlation ($\rho$)</th>
+                  <th className="px-4 py-3 text-right">Pearson Correlation (ρ)</th>
                   <th className="px-4 py-3 text-right">Aligned Observations</th>
                   <th className="px-4 py-3">Qualitative Interpretation</th>
                 </tr>

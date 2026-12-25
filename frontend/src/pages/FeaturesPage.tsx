@@ -7,6 +7,7 @@ export const FeaturesPage: React.FC = () => {
   const [featureName, setFeatureName] = useState('rsi_14');
   const [windowSize, setWindowSize] = useState(14);
   const [data, setData] = useState<FeatureExplorationResult | null>(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const availableFeatures = [
@@ -22,43 +23,13 @@ export const FeaturesPage: React.FC = () => {
 
   const fetchFeature = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await workstationService.exploreFeature(symbol, featureName, windowSize);
       setData(res);
-    } catch (e) {
-      // Fallback deterministic research snapshot
-      setData({
-        feature: featureName,
-        window: windowSize,
-        statistics: {
-          mean: 54.21,
-          median: 53.84,
-          std: 11.45,
-          min: 24.18,
-          max: 82.40,
-          skewness: -0.12,
-          kurtosis: 2.84,
-          forward_return_correlation: -0.048,
-          sample_size: 500,
-        },
-        distribution: [
-          { bin_start: 20, bin_end: 26, bin_label: '20–26', count: 12, percentage: 2.4 },
-          { bin_start: 26, bin_end: 32, bin_label: '26–32', count: 28, percentage: 5.6 },
-          { bin_start: 32, bin_end: 38, bin_label: '32–38', count: 45, percentage: 9.0 },
-          { bin_start: 38, bin_end: 44, bin_label: '38–44', count: 68, percentage: 13.6 },
-          { bin_start: 44, bin_end: 50, bin_label: '44–50', count: 92, percentage: 18.4 },
-          { bin_start: 50, bin_end: 56, bin_label: '50–56', count: 104, percentage: 20.8 },
-          { bin_start: 56, bin_end: 62, bin_label: '56–62', count: 76, percentage: 15.2 },
-          { bin_start: 62, bin_end: 68, bin_label: '62–68', count: 48, percentage: 9.6 },
-          { bin_start: 68, bin_end: 74, bin_label: '68–74', count: 20, percentage: 4.0 },
-          { bin_start: 74, bin_end: 80, bin_label: '74–80', count: 7, percentage: 1.4 },
-        ],
-        time_series: Array.from({ length: 60 }, (_, i) => ({
-          timestamp: `2026-0${Math.floor(i / 10) + 1}-${(i % 28) + 1}`,
-          value: 50 + Math.sin(i / 4) * 18 + ((i % 5) - 2),
-        })),
-        description: 'Descriptive research telemetry without lookahead certainty.',
-      });
+    } catch {
+      setData(null);
+      setError('The calculation failed. Check the inputs and try again.');
     } finally {
       setLoading(false);
     }
@@ -84,6 +55,8 @@ export const FeaturesPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {error && <p role="alert" className="px-3 py-2 text-xs rounded-md bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B]">{error}</p>}
 
       {/* Control Configuration Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white border border-[#E5E7EB] rounded-lg p-3.5 shadow-sm">

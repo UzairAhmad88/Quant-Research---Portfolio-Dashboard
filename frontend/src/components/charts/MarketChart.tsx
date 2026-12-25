@@ -94,6 +94,7 @@ export const MarketChart: React.FC<MarketChartProps> = ({
           },
         },
         timeScale: {
+          minBarSpacing: 0.1,
           borderColor: '#E5E7EB',
           timeVisible: true,
           secondsVisible: false,
@@ -190,10 +191,15 @@ export const MarketChart: React.FC<MarketChartProps> = ({
       chart.timeScale().fitContent();
 
       // 6. Resize Observer
+      let fitted = false;
       const resizeObserver = new ResizeObserver((entries) => {
         if (entries[0] && entries[0].contentRect && chartRef.current) {
           const { width: newWidth } = entries[0].contentRect;
           chartRef.current.applyOptions({ width: newWidth });
+          if (!fitted && newWidth > 0) {
+            chartRef.current.timeScale().fitContent(); // the first fit runs before the width is known
+            fitted = true;
+          }
         }
       });
 
